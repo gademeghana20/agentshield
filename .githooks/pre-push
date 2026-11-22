@@ -1,0 +1,10 @@
+#!/bin/sh
+# Only allow pushes to the personal GitHub account.
+remote="$1"
+url="$2"
+case "$url" in
+  https://github.com/gademeghana20/*|https://gademeghana20@github.com/gademeghana20/*)
+    exit 0 ;;
+esac
+echo "BLOCKED: push to '$url' is not under github.com/gademeghana20." >&2
+exit 1

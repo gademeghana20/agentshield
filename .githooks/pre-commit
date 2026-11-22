@@ -1,0 +1,13 @@
+#!/bin/sh
+# Block commits that are not authored as the personal GitHub identity.
+email=$(git config user.email)
+case "$email" in
+  *.invalid*)
+    echo "BLOCKED: commit email '$email' is not the personal address. Use the personal identity." >&2
+    exit 1 ;;
+esac
+if [ "$email" != "meghanagade01@gmail.com" ]; then
+  echo "BLOCKED: user.email is '$email', expected meghanagade01@gmail.com." >&2
+  exit 1
+fi
+exit 0
