@@ -1,0 +1,4 @@
+[tool.pytest.ini_options]
+# Where the tests live, and where Python should look for our "backend" package.
+testpaths = ["backend/tests"]
+pythonpath = ["."]
