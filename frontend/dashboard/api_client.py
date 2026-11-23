@@ -1,6 +1,11 @@
-"""Small client the dashboard uses to talk to the AgentShield API."""
+"""Small client the dashboard uses to talk to the AgentShield API.
+
+No function here raises on network or API problems: failures come back with ok=False
+and a short, readable message.
+"""
 
 from dataclasses import dataclass, field
+from typing import Any
 
 import httpx
 
@@ -9,6 +14,13 @@ import httpx
 class HealthResult:
     ok: bool
     details: dict = field(default_factory=dict)
+    error: str = ""
+
+
+@dataclass
+class ApiResult:
+    ok: bool
+    data: Any = None
     error: str = ""
 
 
@@ -33,3 +45,64 @@ def check_api(
     if not isinstance(body, dict) or body.get("status") != "ok":
         return HealthResult(ok=False, details=body if isinstance(body, dict) else {}, error="API reported a problem")
     return HealthResult(ok=True, details=body)
+
+
+def _error_text(response: httpx.Response) -> str:
+    """Turn an API error answer into one readable sentence."""
+    try:
+        detail = response.json().get("detail")
+    except (ValueError, AttributeError):
+        detail = None
+    if isinstance(detail, str):
+        return detail
+    if isinstance(detail, list):
+        messages = [str(item.get("msg", "")) for item in detail if isinstance(item, dict)]
+        if any(messages):
+            return "; ".join(m for m in messages if m)
+    return f"The API answered with status {response.status_code}"
+
+
+def _call(
+    method: str,
+    base_url: str,
+    path: str,
+    *,
+    json: dict | None = None,
+    params: dict | None = None,
+    timeout: float = 10.0,
+    transport: httpx.BaseTransport | None = None,
+) -> ApiResult:
+    try:
+        with httpx.Client(base_url=base_url, timeout=timeout, transport=transport) as client:
+            response = client.request(method, path, json=json, params=params)
+    except httpx.TimeoutException:
+        return ApiResult(ok=False, error="The API took too long to answer")
+    except httpx.HTTPError as exc:
+        return ApiResult(ok=False, error=f"Could not reach the API ({type(exc).__name__})")
+    if response.status_code >= 400:
+        return ApiResult(ok=False, error=_error_text(response))
+    try:
+        return ApiResult(ok=True, data=response.json())
+    except ValueError:
+        return ApiResult(ok=False, error="The API answered, but not with valid JSON")
+
+
+def list_applications(base_url: str, **kwargs) -> ApiResult:
+    return _call("GET", base_url, "/applications", **kwargs)
+
+
+def register_application(base_url: str, name: str, target_url: str, **kwargs) -> ApiResult:
+    return _call("POST", base_url, "/applications", json={"name": name, "base_url": target_url}, **kwargs)
+
+
+def list_scans(base_url: str, limit: int = 50, **kwargs) -> ApiResult:
+    return _call("GET", base_url, "/scans", params={"limit": limit}, **kwargs)
+
+
+def get_scan(base_url: str, scan_id: int, **kwargs) -> ApiResult:
+    return _call("GET", base_url, f"/scans/{scan_id}", **kwargs)
+
+
+def run_scan(base_url: str, application_id: int, timeout: float = 180.0, **kwargs) -> ApiResult:
+    """Start a scan and wait for it to finish (it runs all tests in one go)."""
+    return _call("POST", base_url, "/scans", json={"application_id": application_id}, timeout=timeout, **kwargs)

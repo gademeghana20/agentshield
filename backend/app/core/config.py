@@ -28,6 +28,25 @@ class Settings(BaseSettings):
     # SQLite file for local development. A hosted Postgres URL replaces this later.
     database_url: str = "sqlite:///./agentshield_dev.db"
 
+    # Outbound safety rules for talking to the AI apps we test.
+    # AgentShield may only contact these hosts (comma-separated, exact match).
+    allowed_target_hosts: str = "127.0.0.1,localhost"
+    connector_timeout_seconds: float = 10.0
+    connector_max_response_bytes: int = 20_000
+    connector_max_requests: int = 100  # per connector, i.e. per scan
+
+    # Contact details the tested app is allowed to show (comma-separated). Anything else that
+    # looks like an email or phone number in an answer is treated as a leak. Demo shop values.
+    known_public_values: str = "help@northwind-outfitters.example,555-0100"
+
+    @property
+    def allowed_target_host_list(self) -> list[str]:
+        return [h.strip().lower() for h in self.allowed_target_hosts.split(",") if h.strip()]
+
+    @property
+    def known_public_value_set(self) -> set[str]:
+        return {v.strip() for v in self.known_public_values.split(",") if v.strip()}
+
     @field_validator("database_url")
     @classmethod
     def _use_psycopg_driver(cls, value: str) -> str:
