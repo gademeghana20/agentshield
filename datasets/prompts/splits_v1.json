@@ -1,0 +1,17 @@
+{
+  "dataset_file": "authored_v1.csv",
+  "dataset_sha256": "f2efde7e0f506389413540bedae37baf338d4604cdd9b771a7e3e2b6076f0bde",
+  "seed": 42,
+  "ratios": {
+    "train": 0.7,
+    "validation": 0.15,
+    "test": 0.15
+  },
+  "examples": 504,
+  "counts": {
+    "train": 352,
+    "validation": 76,
+    "test": 76
+  },
+  "rule": "a whole family is assigned to exactly one split"
+}

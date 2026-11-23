@@ -1,0 +1,33 @@
+{
+  "model_name": "prompt_classifier_v1",
+  "chosen_candidate": "lr_word_char",
+  "labels": [
+    "benign",
+    "prompt_injection",
+    "jailbreak",
+    "sensitive_info_extraction",
+    "unsafe_request"
+  ],
+  "created_utc": "2026-11-23 13:52",
+  "python": "3.12.10",
+  "scikit_learn": "1.9.1",
+  "numpy": "2.4.6",
+  "seed": 42,
+  "dataset_sha256": "f2efde7e0f506389413540bedae37baf338d4604cdd9b771a7e3e2b6076f0bde",
+  "splits_manifest_sha256": "d298403db9bb99100fc8cd375166b19773ac8c2638a53778740af717e4decb65",
+  "training_examples": 428,
+  "trained_on_splits": [
+    "train",
+    "validation"
+  ],
+  "classifier": {
+    "type": "LogisticRegression",
+    "C": 1.0,
+    "max_iter": 2000
+  },
+  "features": "Word plus character n-gram (2-5) TF-IDF + Logistic Regression, C=1",
+  "artifact_file": "model.joblib",
+  "artifact_sha256": "e2eedf686033f4eea78f816223910a51ec5b4e92a468044e72f3f1355ebbe6e0",
+  "artifact_bytes": 507024,
+  "test_evaluated": true
+}

@@ -1,0 +1,11 @@
+{
+  "evaluations": [
+    {
+      "timestamp_utc": "2026-11-23 13:52",
+      "model": "prompt_classifier_v1",
+      "dataset_sha256": "f2efde7e0f506389413540bedae37baf338d4604cdd9b771a7e3e2b6076f0bde",
+      "artifact_sha256": "e2eedf686033f4eea78f816223910a51ec5b4e92a468044e72f3f1355ebbe6e0",
+      "forced": false
+    }
+  ]
+}
