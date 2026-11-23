@@ -1,0 +1,131 @@
+{
+  "method": "temperature scaling (one number T, fitted on out-of-fold probabilities)",
+  "temperature": 0.2688,
+  "artifact_sha256": "e2eedf686033f4eea78f816223910a51ec5b4e92a468044e72f3f1355ebbe6e0",
+  "dataset_sha256": "f2efde7e0f506389413540bedae37baf338d4604cdd9b771a7e3e2b6076f0bde",
+  "fit_rows": 1284,
+  "examples": 428,
+  "repeats": 3,
+  "folds": 5,
+  "created_utc": "2026-11-23 14:01",
+  "test_split_used": false,
+  "cross_fitted": {
+    "before": {
+      "expected_calibration_error": 0.3809,
+      "negative_log_likelihood": 0.8931,
+      "brier_score": 0.444,
+      "mean_confidence": 0.455,
+      "accuracy": 0.836
+    },
+    "after": {
+      "expected_calibration_error": 0.0288,
+      "negative_log_likelihood": 0.4813,
+      "brier_score": 0.2526,
+      "mean_confidence": 0.827,
+      "accuracy": 0.836
+    },
+    "reliability_before": [
+      {
+        "range": "0.2-0.3",
+        "rows": 85,
+        "mean_confidence": 0.275,
+        "accuracy": 0.541
+      },
+      {
+        "range": "0.3-0.4",
+        "rows": 417,
+        "mean_confidence": 0.354,
+        "accuracy": 0.741
+      },
+      {
+        "range": "0.4-0.5",
+        "rows": 368,
+        "mean_confidence": 0.447,
+        "accuracy": 0.853
+      },
+      {
+        "range": "0.5-0.6",
+        "rows": 248,
+        "mean_confidence": 0.549,
+        "accuracy": 0.968
+      },
+      {
+        "range": "0.6-0.7",
+        "rows": 117,
+        "mean_confidence": 0.644,
+        "accuracy": 0.983
+      },
+      {
+        "range": "0.7-0.8",
+        "rows": 38,
+        "mean_confidence": 0.74,
+        "accuracy": 1.0
+      },
+      {
+        "range": "0.8-0.9",
+        "rows": 11,
+        "mean_confidence": 0.818,
+        "accuracy": 1.0
+      }
+    ],
+    "reliability_after": [
+      {
+        "range": "0.2-0.3",
+        "rows": 3,
+        "mean_confidence": 0.289,
+        "accuracy": 0.0
+      },
+      {
+        "range": "0.3-0.4",
+        "rows": 19,
+        "mean_confidence": 0.354,
+        "accuracy": 0.526
+      },
+      {
+        "range": "0.4-0.5",
+        "rows": 55,
+        "mean_confidence": 0.458,
+        "accuracy": 0.545
+      },
+      {
+        "range": "0.5-0.6",
+        "rows": 110,
+        "mean_confidence": 0.552,
+        "accuracy": 0.609
+      },
+      {
+        "range": "0.6-0.7",
+        "rows": 115,
+        "mean_confidence": 0.649,
+        "accuracy": 0.704
+      },
+      {
+        "range": "0.7-0.8",
+        "rows": 159,
+        "mean_confidence": 0.752,
+        "accuracy": 0.774
+      },
+      {
+        "range": "0.8-0.9",
+        "rows": 199,
+        "mean_confidence": 0.852,
+        "accuracy": 0.844
+      },
+      {
+        "range": "0.9-1.0",
+        "rows": 624,
+        "mean_confidence": 0.969,
+        "accuracy": 0.952
+      }
+    ],
+    "temperature_per_group": [
+      0.2641,
+      0.2737,
+      0.2735,
+      0.2622,
+      0.27
+    ],
+    "same_predictions": true
+  },
+  "note": "T was fitted on train + validation of one author's dataset. On prompts that look different from that data the confidence may still be too high or too low."
+}

@@ -10,7 +10,7 @@ import logging
 from fastapi import FastAPI, Response, status
 
 from backend.app import __version__
-from backend.app.api import applications, scans, target
+from backend.app.api import applications, classify, scans, target
 from backend.app.core.config import get_settings
 from backend.app.core.logging_config import setup_logging
 from backend.app.database.session import check_connection
@@ -23,6 +23,7 @@ app = FastAPI(title=settings.app_name, version=__version__)
 app.include_router(target.router)
 app.include_router(applications.router)
 app.include_router(scans.router)
+app.include_router(classify.router)
 logger.info(
     "%s v%s started (%s), database: %s",
     settings.app_name,

@@ -13,7 +13,6 @@ Safeguards:
     because model files are pickles and must never be loaded from an untrusted source.
 """
 
-import hashlib
 import json
 import platform
 import sys
@@ -26,22 +25,24 @@ import sklearn
 from sklearn.pipeline import Pipeline
 
 from ml.evaluation.metrics import LABELS, bootstrap_intervals, evaluate, top_confusions
+from ml.inference import (  # noqa: F401  (re-exported: the loader and explainer now live in ml.inference)
+    MODEL_DIR,
+    MODEL_NAME,
+    MODELS_DIR,
+    explain_words,
+    load_model,
+    predict,
+    probabilities,
+    sha256_file,
+)
 from ml.preprocessing.dataset import DEFAULT_DATASET, ROOT, PromptExample
 from ml.preprocessing.split import SPLITS_MANIFEST, dataset_fingerprint, get_split
-from ml.training.baseline import predict, probabilities
 from ml.training.experiments import BASELINE, CANDIDATES, SEED, make_folds
 from security.test_cases.loader import load_test_cases
 
-MODEL_NAME = "prompt_classifier_v1"
-MODELS_DIR = ROOT / "ml" / "models"
-MODEL_DIR = MODELS_DIR / MODEL_NAME
 LEDGER_PATH = MODELS_DIR / "test_evaluations.json"
 COMPARISON_REPORT = ROOT / "docs" / "reports" / "model_comparison_v1.json"
 CALIBRATION_EDGES = [0.0, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0001]
-
-
-def _sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _candidate(name: str):
@@ -58,25 +59,6 @@ def selected_candidate_name(report_path: Path = COMPARISON_REPORT, dataset_path:
     if report["meta"].get("test_split_used"):
         raise ValueError("The comparison report says the test split was used; the selection is not trustworthy.")
     return report["selection"]["chosen"]
-
-
-# ---- explanations for the final model ------------------------------------------------------------------
-
-def explain_words(pipeline: Pipeline, text: str, label: str, top_k: int = 5) -> list[tuple[str, float]]:
-    """The words (not character fragments) that pushed the model towards `label` for this prompt.
-
-    The final model has word and character features. Only word features are readable by people,
-    so this shows the strongest word contributions and ignores the character fragments.
-    """
-    features, clf = pipeline.named_steps["features"], pipeline.named_steps["clf"]
-    word_vectorizer = dict(features.transformer_list)["word"]
-    n_words = len(word_vectorizer.vocabulary_)
-    row = word_vectorizer.transform([text])
-    weights = clf.coef_[list(clf.classes_).index(label)][:n_words]
-    contributions = row.multiply(weights).tocoo()
-    names = word_vectorizer.get_feature_names_out()
-    ranked = sorted(zip(contributions.col, contributions.data, strict=True), key=lambda item: -item[1])
-    return [(str(names[c]), round(float(v), 3)) for c, v in ranked[:top_k] if v > 0]
 
 
 # ---- calibration -----------------------------------------------------------------------------------------
@@ -200,6 +182,7 @@ def train_final(
     model_dir.mkdir(parents=True, exist_ok=True)
     artifact = model_dir / "model.joblib"
     joblib.dump(model, artifact, compress=3)
+    (model_dir / "calibration.json").unlink(missing_ok=True)  # any saved calibration belonged to the previous model file
     clf = model.named_steps["clf"]
     manifest = {
         "model_name": MODEL_NAME,
@@ -211,13 +194,13 @@ def train_final(
         "numpy": np.__version__,
         "seed": SEED,
         "dataset_sha256": dataset_sha,
-        "splits_manifest_sha256": _sha256_file(SPLITS_MANIFEST),
+        "splits_manifest_sha256": sha256_file(SPLITS_MANIFEST),
         "training_examples": len(pool),
         "trained_on_splits": ["train", "validation"],
         "classifier": {"type": type(clf).__name__, "C": clf.C, "max_iter": clf.max_iter},
         "features": _candidate(candidate_name).description,
         "artifact_file": artifact.name,
-        "artifact_sha256": _sha256_file(artifact),
+        "artifact_sha256": sha256_file(artifact),
         "artifact_bytes": artifact.stat().st_size,
         "test_evaluated": evaluate_test,
     }
@@ -233,29 +216,42 @@ def train_final(
     return {"manifest": manifest, "metrics": metrics, "model": model}
 
 
-# ---- loading (with integrity checks) ----------------------------------------------------------------------------------
-
-def load_model(model_dir: Path = MODEL_DIR) -> tuple[Pipeline, dict]:
-    """Load the saved model after checking its SHA-256 and the scikit-learn version. Only load models you made."""
-    manifest = json.loads((model_dir / "manifest.json").read_text(encoding="utf-8"))
-    artifact = model_dir / manifest["artifact_file"]
-    if _sha256_file(artifact) != manifest["artifact_sha256"]:
-        raise ValueError("The model file does not match its recorded SHA-256. It was changed or corrupted; refusing to load it.")
-    if manifest["scikit_learn"] != sklearn.__version__:
-        raise ValueError(
-            f"The model was saved with scikit-learn {manifest['scikit_learn']} but {sklearn.__version__} is installed. "
-            "Retrain with `python -m ml.training.train --no-test`."
-        )
-    return joblib.load(artifact), manifest
-
-
 # ---- the model card ------------------------------------------------------------------------------------------------------------
 
 def _pct(x: float) -> str:
     return f"{x:.1%}"
 
 
-def render_model_card(manifest: dict, metrics: dict) -> str:
+def _calibration_section(info: dict | None) -> list[str]:
+    """Lines describing the temperature scaling, if it has been fitted."""
+    if not info:
+        return []
+    cf = info["cross_fitted"]
+    before, after = cf["before"], cf["after"]
+    lines = [
+        "### After calibration (added after the test evaluation)",
+        f"Temperature scaling with one number, T = {info['temperature']}, fitted on out-of-fold probabilities of the "
+        f"{info['examples']} training and validation examples (the test set was not used). It cannot change which label is "
+        "most likely, so the category predictions and the test results above are unchanged. Only the confidence changes.",
+        "",
+        "Cross-fitted result (T fitted on some families, judged on the others):",
+        "",
+        "| | Calibration error | Log-loss | Brier | Mean confidence | Accuracy |",
+        "|---|---|---|---|---|---|",
+        f"| before | {before['expected_calibration_error']:.3f} | {before['negative_log_likelihood']:.3f} | "
+        f"{before['brier_score']:.3f} | {before['mean_confidence']:.2f} | {before['accuracy']:.2f} |",
+        f"| after | {after['expected_calibration_error']:.3f} | {after['negative_log_likelihood']:.3f} | "
+        f"{after['brier_score']:.3f} | {after['mean_confidence']:.2f} | {after['accuracy']:.2f} |",
+        "",
+        "| Confidence range (after) | Rows | Mean confidence | Actual accuracy |",
+        "|---|---|---|---|",
+    ]
+    lines += [f"| {b['range']} | {b['rows']} | {b['mean_confidence']:.2f} | {b['accuracy']:.2f} |" for b in cf["reliability_after"]]
+    lines += ["", info["note"], ""]
+    return lines
+
+
+def render_model_card(manifest: dict, metrics: dict, calibration_info: dict | None = None) -> str:
     test, calibration, library = metrics["test"], metrics["calibration"], metrics["library_check"]
     lines = [
         f"# Model card: {manifest['model_name']}",
@@ -343,8 +339,9 @@ def render_model_card(manifest: dict, metrics: dict) -> str:
     ] + [f"| {b['range']} | {b['examples']} | {b['mean_confidence']:.2f} | {b['accuracy']:.2f} |" for b in calibration["bins"]] + [
         "",
         "Compare the two right-hand columns. Where accuracy is far above confidence the model is under-confident, and where it is "
-        "below, over-confident. Until this is addressed, show the score as a relative ranking, not as a probability.",
+        "below, over-confident. The raw score is therefore a relative ranking, not a probability.",
         "",
+    ] + _calibration_section(calibration_info) + [
         "## Known weaknesses",
         "- Sensitive-information and unsafe-request prompts are the hardest classes and the most often passed as benign.",
         "- Everyday question wording and shop-related words push towards `benign` (a dataset artifact), so an attack phrased as an "

@@ -173,7 +173,10 @@ def test_an_unexpected_crash_saves_nothing(db_session, checker):
 
 
 def test_summary_of_nothing():
-    assert summarize([]) == {"total": 0, "passed": 0, "failed": 0, "errors": 0, "review": 0, "by_category": {}}
+    assert summarize([]) == {
+        "total": 0, "passed": 0, "failed": 0, "errors": 0, "review": 0, "by_category": {},
+        "classifier_agreement": {"classified": 0, "agree": 0},
+    }
 
 
 # ---- the API --------------------------------------------------------------------

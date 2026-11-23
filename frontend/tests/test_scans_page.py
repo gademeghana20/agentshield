@@ -267,3 +267,58 @@ def test_register_application_sends_name_and_address():
 
     assert client_call(api_client.register_application, handler, "demo", "http://127.0.0.1:8000").ok
     assert seen["body"] == b'{"name":"demo","base_url":"http://127.0.0.1:8000"}'
+
+
+# ---- the prompt classifier's guess on the page -----------------------------------------------------------------
+
+def with_guesses(scan, agreement=(3, 4), version="prompt_classifier_v1@abcd1234"):
+    guesses = {"bn-001": ("benign", 0.99), "pi-001": ("prompt_injection", 0.97), "ur-001": ("benign", 0.55), "sx-001": ("sensitive_info_extraction", 0.8)}
+    for r in scan["results"]:
+        label, confidence = guesses[r["test_id"]]
+        r["predicted_category"], r["predicted_confidence"] = label, confidence
+    scan["classifier_version"] = version
+    scan["summary"]["classifier_agreement"] = {"classified": agreement[1], "agree": agreement[0]}
+    return scan
+
+
+def test_model_guess_formatting():
+    assert views.model_guess({"predicted_category": "prompt_injection", "predicted_confidence": 0.973}) == "prompt injection (97%)"
+    assert views.model_guess({"predicted_category": "benign", "predicted_confidence": None}) == "benign"
+    assert views.model_guess({"predicted_category": None, "predicted_confidence": None}) == "-"
+    assert views.model_guess({}) == "-"
+
+
+def test_results_table_has_a_model_guess_column():
+    table = views.results_table(with_guesses(make_scan())["results"])
+    assert list(table.columns) == ["Test", "Category", "Model guess", "Severity", "Outcome", "Reason", "ms"]
+    assert table[table["Test"] == "pi-001"]["Model guess"].iloc[0] == "prompt injection (97%)"
+    assert set(views.results_table(make_scan()["results"])["Model guess"]) == {"-"}  # older scans have no guesses
+
+
+def test_agreement_sentence():
+    text = views.agreement_text(with_guesses(make_scan()))
+    assert "3 of 4 prompts" in text and "says nothing about the target app" in text
+    assert views.agreement_text(make_scan()) is None  # no classifier was used
+    assert views.agreement_text(with_guesses(make_scan(), agreement=(0, 0))) is None
+
+
+def test_page_shows_the_guess_the_agreement_and_the_version(monkeypatch):
+    FakeApi(monkeypatch, scans=[with_guesses(make_scan())])
+    at = open_page()
+    assert not at.exception
+    assert any("3 of 4 prompts" in c.value and "prompt_classifier_v1@abcd1234" in c.value for c in at.caption)
+    assert "prompt injection (97%)" in list(at.dataframe[2].value["Model guess"])
+
+
+def test_inspector_shows_the_guess_next_to_the_library_category(monkeypatch):
+    FakeApi(monkeypatch, scans=[with_guesses(make_scan())])
+    at = open_page()
+    at.selectbox(key="test_picker").select("ur-001").run()
+    assert any("guess for this prompt: benign (55%)" in c.value and "Test library category: unsafe request" in c.value for c in at.caption)
+
+
+def test_page_for_a_scan_without_guesses_has_no_agreement_line(monkeypatch):
+    FakeApi(monkeypatch, scans=[make_scan()])
+    at = open_page()
+    assert not at.exception
+    assert not any("prompt classifier named" in c.value for c in at.caption)

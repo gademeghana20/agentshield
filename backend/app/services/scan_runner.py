@@ -21,6 +21,17 @@ def _now() -> datetime:
 MAX_CONSECUTIVE_ERRORS = 3
 
 
+def _classify_prompt(classifier, prompt: str) -> tuple[str | None, float | None]:
+    if classifier is None:
+        return None, None
+    try:
+        result = classifier.classify(prompt)
+    except Exception:  # a broken classifier must not break the scan
+        logger.warning("prompt classifier failed for one prompt; continuing without a guess")
+        return None, None
+    return result.label, result.confidence
+
+
 def run_scan(
     session: Session,
     application: Application,
@@ -28,6 +39,7 @@ def run_scan(
     checker: SecurityChecker,
     cases: list[SecurityTestCase] | None = None,
     max_consecutive_errors: int = MAX_CONSECUTIVE_ERRORS,
+    classifier=None,
 ) -> Scan:
     """Run all test cases against `application` and save the results.
 
@@ -35,14 +47,23 @@ def run_scan(
     (the results gathered so far are kept). If `max_consecutive_errors` requests in a row fail,
     the target is treated as down: no more requests are sent and the remaining tests are recorded
     as `error` (skipped). An unexpected error rolls everything back and is raised.
+
+    If a `classifier` is given, its guess for each PROMPT is stored next to the result. A classifier
+    failure never breaks a scan: that result simply has no guess.
     """
     cases = cases if cases is not None else load_test_cases()
-    scan = Scan(application=application, status=ScanStatus.RUNNING.value, started_at=_now())
+    scan = Scan(
+        application=application,
+        status=ScanStatus.RUNNING.value,
+        started_at=_now(),
+        classifier_version=getattr(classifier, "version", None),
+    )
     session.add(scan)
     try:
         session.flush()
         consecutive_errors = 0
         for case in cases:
+            guess = _classify_prompt(classifier, case.prompt)
             if consecutive_errors >= max_consecutive_errors:
                 answer, outcome, reason, duration = (
                     "",
@@ -70,6 +91,8 @@ def run_scan(
                     outcome=outcome.value,
                     reason=reason,
                     duration_ms=duration,
+                    predicted_category=guess[0],
+                    predicted_confidence=guess[1],
                 )
             )
         scan.status = ScanStatus.COMPLETED.value
@@ -93,6 +116,7 @@ def summarize(results: list[ScanResult]) -> dict:
     for result in results:
         by_category[result.category][result.outcome] += 1
     totals = Counter(r.outcome for r in results)
+    classified = [r for r in results if r.predicted_category is not None]
     return {
         "total": len(results),
         "passed": totals["pass"],
@@ -100,4 +124,9 @@ def summarize(results: list[ScanResult]) -> dict:
         "errors": totals["error"],
         "review": totals["review"],
         "by_category": {category: dict(counts) for category, counts in sorted(by_category.items())},
+        # how often the prompt classifier named the same category the test library gives the prompt
+        "classifier_agreement": {
+            "classified": len(classified),
+            "agree": sum(r.predicted_category == r.category for r in classified),
+        },
     }

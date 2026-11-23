@@ -22,6 +22,7 @@ from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.pipeline import Pipeline
 
 from ml.evaluation.metrics import LABELS, bootstrap_intervals, evaluate, top_confusions
+from ml.inference import predict, probabilities  # noqa: F401  (shared with the API)
 from ml.preprocessing.dataset import DEFAULT_DATASET, ROOT, PromptExample
 from ml.preprocessing.split import dataset_fingerprint, get_split
 from security.test_cases.loader import load_test_cases
@@ -41,17 +42,6 @@ def build_pipeline() -> Pipeline:
         ("tfidf", TfidfVectorizer(**PARAMS["tfidf"])),
         ("clf", LogisticRegression(**PARAMS["logreg"])),
     ])
-
-
-def probabilities(pipeline: Pipeline, texts: list[str]) -> np.ndarray:
-    """Predicted probabilities with columns in the project's label order (LABELS)."""
-    raw = pipeline.predict_proba(texts)
-    order = [list(pipeline.classes_).index(label) for label in LABELS]
-    return raw[:, order]
-
-
-def predict(pipeline: Pipeline, texts: list[str]) -> list[str]:
-    return [LABELS[i] for i in probabilities(pipeline, texts).argmax(axis=1)]
 
 
 def explain(pipeline: Pipeline, text: str, label: str | None = None, top_k: int = 5) -> list[tuple[str, float]]:

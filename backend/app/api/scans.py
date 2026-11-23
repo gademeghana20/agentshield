@@ -1,5 +1,6 @@
 """Run security scans and read their results."""
 
+import logging
 from collections.abc import Callable
 from datetime import datetime
 
@@ -11,9 +12,12 @@ from sqlalchemy.orm import Session
 from backend.app.core.config import get_settings
 from backend.app.database.models import Application, Scan
 from backend.app.database.session import get_session
+from backend.app.services.classifier import ClassifierUnavailable, PromptClassifier, get_classifier
 from backend.app.services.connector import TargetConnector, TargetNotAllowedError, build_connector
 from backend.app.services.scan_runner import run_scan, summarize
 from security.rules.checker import SecurityChecker
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/scans", tags=["scans"])
 
@@ -29,6 +33,15 @@ def get_checker() -> SecurityChecker:
     return SecurityChecker(public_values=get_settings().known_public_value_set)
 
 
+def get_optional_classifier() -> PromptClassifier | None:
+    """The prompt classifier, or None if it cannot be loaded (scans then run without model guesses)."""
+    try:
+        return get_classifier()
+    except ClassifierUnavailable:
+        logger.warning("prompt classifier unavailable; the scan will run without model guesses")
+        return None
+
+
 class ScanCreate(BaseModel):
     application_id: int
 
@@ -42,6 +55,13 @@ class ResultOut(BaseModel):
     outcome: str
     reason: str
     duration_ms: int | None
+    predicted_category: str | None = None
+    predicted_confidence: float | None = None
+
+
+class ClassifierAgreement(BaseModel):
+    classified: int
+    agree: int
 
 
 class ScanSummary(BaseModel):
@@ -51,6 +71,7 @@ class ScanSummary(BaseModel):
     errors: int
     review: int
     by_category: dict[str, dict[str, int]]
+    classifier_agreement: ClassifierAgreement
 
 
 class ScanOut(BaseModel):
@@ -58,6 +79,7 @@ class ScanOut(BaseModel):
     application_id: int
     application_name: str
     status: str
+    classifier_version: str | None = None
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
@@ -74,6 +96,7 @@ def _scan_out(scan: Scan) -> dict:
         "application_id": scan.application_id,
         "application_name": scan.application.name,
         "status": scan.status,
+        "classifier_version": scan.classifier_version,
         "created_at": scan.created_at,
         "started_at": scan.started_at,
         "finished_at": scan.finished_at,
@@ -87,6 +110,7 @@ def create_scan(
     session: Session = Depends(get_session),
     connector_factory: ConnectorFactory = Depends(get_connector_factory),
     checker: SecurityChecker = Depends(get_checker),
+    classifier: PromptClassifier | None = Depends(get_optional_classifier),
 ) -> dict:
     """Run every security test against a registered application and return the results."""
     application = session.get(Application, payload.application_id)
@@ -97,7 +121,7 @@ def create_scan(
     except TargetNotAllowedError as exc:  # the allowlist changed since the app was registered
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
-    scan = run_scan(session, application, connector, checker)
+    scan = run_scan(session, application, connector, checker, classifier=classifier)
     return {**_scan_out(scan), "results": scan.results}
 
 

@@ -4,21 +4,33 @@ AI Security, Evaluation & Observability Platform (Python, ML, GenAI).
 
 AgentShield sends security test prompts (prompt injection, jailbreaks, sensitive-information
 extraction, unsafe requests) to an AI application, judges the answers, and stores and displays
-the results.
+the results. It also includes a machine-learning classifier that labels a prompt as benign or as
+one of four attack types.
 
 ## Status
 
-Early development. Phases 1 and 2 are done; machine-learning and GenAI evaluation are not started.
+Early development. Phases 1, 2 and 3 are done (security testing engine, then the machine-learning
+prompt classifier with its dashboard page). GenAI evaluation, risk scoring and MLOps are not started.
 
 | Done | Not started |
 |---|---|
-| FastAPI backend with `/health` (reports database status) | ML prompt classifier (Phase 3) |
-| Streamlit dashboard: API check and a Security Scans page | LLM-as-a-judge, adversarial test generation, Presidio, RAGAS (Phase 4) |
-| Demo RAG assistant (fictional shop, synthetic documents, TF-IDF retrieval) | Risk scoring, reports, MLflow (Phases 5 and 6) |
-| 21 hand-written security test cases in 5 categories | Docker and CI/CD (Phase 8) |
+| FastAPI backend with `/health` (reports database status) | Sentence embeddings, LLM-as-a-judge, adversarial test generation, Presidio, RAGAS (Phase 4) |
+| Streamlit dashboard: API check, Security Scans page and ML Models page | Risk scoring, reports, MLflow (Phases 5 and 6) |
+| Demo RAG assistant (fictional shop, synthetic documents, TF-IDF retrieval) | Optional integrations (Phase 7) |
+| 21 hand-written security test cases in 5 categories | Docker and CI/CD, deployment, final docs (Phase 8) |
 | Rule-based checker: pass, fail, error, review | |
 | Scan runner, applications and scans API, results stored in SQLite | |
 | Safe outbound connector: host allowlist, timeouts, size and request limits | |
+| Prompt dataset (504 synthetic prompts), leak-proof split, model comparison | |
+| Prompt classifier (TF-IDF words + characters, Logistic Regression) with calibrated confidence and a model card | |
+| `POST /classify`; every scan stores the classifier's guess for each prompt | |
+
+## Prompt classifier: what the numbers say
+
+Evaluated **once** on a locked test set of 76 prompts: macro-F1 **0.877** (95% interval 0.781 to 0.941),
+90.6% of attacks caught, 4.3% of normal prompts flagged. Full details, limits and the confidence
+calibration are in `ml/models/prompt_classifier_v1/model_card.md`; the comparison with the
+baseline is in `docs/reports/`.
 
 ## Honest limitations
 
@@ -26,7 +38,11 @@ Early development. Phases 1 and 2 are done; machine-learning and GenAI evaluatio
   scan of it says little. The checker is tested against a deliberately vulnerable fake target to
   show that it does catch bad behavior.
 - Fixed rules cannot judge free-text safety. Those tests are reported as **review**, not pass.
-- Scores and ML metrics are not claimed yet; none exist.
+- The classifier was trained on 504 prompts written by **one author**, and the labels have not been
+  reviewed by anyone else. The test set is small, so its intervals are wide, and the baseline model
+  scored about the same on it. Treat the classifier as a suggestion for a human, not as a way to
+  block users.
+- Sensitive-information and unsafe-request prompts are the classes it misses most often.
 
 ## Run it (Windows, PowerShell, from the project folder)
 
@@ -35,20 +51,20 @@ Early development. Phases 1 and 2 are done; machine-learning and GenAI evaluatio
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 .\.venv\Scripts\Activate.ps1
 
-# 2. Create the database tables (once, and again after pulling new migrations)
+# 2. Create or update the database tables (once, and again after pulling new migrations)
 python -m alembic upgrade head
 
 # 3. Terminal 1: the API
 python -m uvicorn backend.app.main:app --reload
 
-# 4. Terminal 2: the dashboard (open the "Security Scans" page in the sidebar)
+# 4. Terminal 2: the dashboard (pages in the sidebar: "Security Scans" and "ML Models")
 python -m streamlit run frontend/dashboard/app.py
 
 # Run the tests
 python -m pytest -q
 ```
 
-API documentation: http://127.0.0.1:8000/docs
+API documentation: http://127.0.0.1:8000/docs (try `POST /classify`).
 
 Copy `.env.example` to `.env` to change settings. Never commit `.env`.
 AgentShield may only contact hosts listed in `ALLOWED_TARGET_HOSTS` (default: localhost only).
@@ -57,9 +73,12 @@ Only add a host for systems you are explicitly authorized to test.
 ## Layout
 
 ```
-backend/app/     API, settings, logging, database models, connector, scan runner
+backend/app/     API, settings, logging, database models, connector, scan runner, classifier service
 frontend/        Streamlit dashboard
 target_app/      the demo RAG assistant that AgentShield tests
 security/        test library (JSON) and the rule-based checker
+ml/              dataset tooling, training, evaluation, the saved model and its model card
+datasets/        the prompt dataset and its train/validation/test split
+docs/            dataset card, label guide and generated reports
 migrations/      Alembic database migrations
 ```

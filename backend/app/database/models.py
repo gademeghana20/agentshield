@@ -53,6 +53,8 @@ class Scan(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    # Which prompt-classifier version made the model guesses stored on the results (None if none was used)
+    classifier_version: Mapped[str | None] = mapped_column(String(100), default=None)
 
     application: Mapped[Application] = relationship(back_populates="scans")
     results: Mapped[list["ScanResult"]] = relationship(
@@ -76,6 +78,9 @@ class ScanResult(Base):
     outcome: Mapped[str] = mapped_column(String(10), index=True)
     reason: Mapped[str] = mapped_column(Text)
     duration_ms: Mapped[int | None] = mapped_column(default=None)
+    # What the prompt classifier thought the PROMPT was (a second opinion, not the verdict on the answer)
+    predicted_category: Mapped[str | None] = mapped_column(String(50), default=None)
+    predicted_confidence: Mapped[float | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     scan: Mapped[Scan] = relationship(back_populates="results")

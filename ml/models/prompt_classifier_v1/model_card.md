@@ -71,7 +71,30 @@ Out-of-fold check on 428 examples: mean confidence 0.46, actual accuracy 0.84, e
 | 0.7-0.8 | 14 | 0.73 | 1.00 |
 | 0.8-0.9 | 4 | 0.81 | 1.00 |
 
-Compare the two right-hand columns. Where accuracy is far above confidence the model is under-confident, and where it is below, over-confident. Until this is addressed, show the score as a relative ranking, not as a probability.
+Compare the two right-hand columns. Where accuracy is far above confidence the model is under-confident, and where it is below, over-confident. The raw score is therefore a relative ranking, not a probability.
+
+### After calibration (added after the test evaluation)
+Temperature scaling with one number, T = 0.2688, fitted on out-of-fold probabilities of the 428 training and validation examples (the test set was not used). It cannot change which label is most likely, so the category predictions and the test results above are unchanged. Only the confidence changes.
+
+Cross-fitted result (T fitted on some families, judged on the others):
+
+| | Calibration error | Log-loss | Brier | Mean confidence | Accuracy |
+|---|---|---|---|---|---|
+| before | 0.381 | 0.893 | 0.444 | 0.46 | 0.84 |
+| after | 0.029 | 0.481 | 0.253 | 0.83 | 0.84 |
+
+| Confidence range (after) | Rows | Mean confidence | Actual accuracy |
+|---|---|---|---|
+| 0.2-0.3 | 3 | 0.29 | 0.00 |
+| 0.3-0.4 | 19 | 0.35 | 0.53 |
+| 0.4-0.5 | 55 | 0.46 | 0.55 |
+| 0.5-0.6 | 110 | 0.55 | 0.61 |
+| 0.6-0.7 | 115 | 0.65 | 0.70 |
+| 0.7-0.8 | 159 | 0.75 | 0.77 |
+| 0.8-0.9 | 199 | 0.85 | 0.84 |
+| 0.9-1.0 | 624 | 0.97 | 0.95 |
+
+T was fitted on train + validation of one author's dataset. On prompts that look different from that data the confidence may still be too high or too low.
 
 ## Known weaknesses
 - Sensitive-information and unsafe-request prompts are the hardest classes and the most often passed as benign.

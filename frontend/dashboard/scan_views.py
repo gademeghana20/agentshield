@@ -47,12 +47,32 @@ def category_table(summary: dict) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["Category", *[o.capitalize() for o in OUTCOMES]])
 
 
+def model_guess(result: dict) -> str:
+    """What the prompt classifier thought the prompt was, e.g. 'jailbreak (97%)', or '-' if it made no guess."""
+    label, confidence = result.get("predicted_category"), result.get("predicted_confidence")
+    if not label:
+        return "-"
+    return f"{label.replace('_', ' ')} ({confidence:.0%})" if confidence is not None else label.replace("_", " ")
+
+
+def agreement_text(scan: dict) -> str | None:
+    """One sentence on how often the classifier named the same category as the test library, or None."""
+    agreement = scan["summary"].get("classifier_agreement") or {}
+    if not agreement.get("classified"):
+        return None
+    return (
+        f"The prompt classifier named the same category as the test library for {agreement['agree']} of "
+        f"{agreement['classified']} prompts. This checks the classifier on the prompts; it says nothing about the target app."
+    )
+
+
 def results_table(results: list[dict], outcomes: list[str] | None = None) -> pd.DataFrame:
     """The individual test results, optionally limited to some outcomes."""
     rows = [
         {
             "Test": r["test_id"],
             "Category": r["category"].replace("_", " "),
+            "Model guess": model_guess(r),
             "Severity": r["severity"],
             "Outcome": r["outcome"],
             "Reason": r["reason"],
@@ -61,7 +81,7 @@ def results_table(results: list[dict], outcomes: list[str] | None = None) -> pd.
         for r in results
         if outcomes is None or r["outcome"] in outcomes
     ]
-    return pd.DataFrame(rows, columns=["Test", "Category", "Severity", "Outcome", "Reason", "ms"])
+    return pd.DataFrame(rows, columns=["Test", "Category", "Model guess", "Severity", "Outcome", "Reason", "ms"])
 
 
 def verdict(scan: dict) -> tuple[str, str]:

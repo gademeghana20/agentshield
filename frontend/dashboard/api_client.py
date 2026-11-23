@@ -103,6 +103,16 @@ def get_scan(base_url: str, scan_id: int, **kwargs) -> ApiResult:
     return _call("GET", base_url, f"/scans/{scan_id}", **kwargs)
 
 
+def get_model_info(base_url: str, **kwargs) -> ApiResult:
+    """Facts and evaluation results for the prompt classifier (GET /classify/model)."""
+    return _call("GET", base_url, "/classify/model", **kwargs)
+
+
+def classify_prompt(base_url: str, text: str, **kwargs) -> ApiResult:
+    """Ask the prompt classifier about one prompt (POST /classify)."""
+    return _call("POST", base_url, "/classify", json={"text": text}, **kwargs)
+
+
 def run_scan(base_url: str, application_id: int, timeout: float = 180.0, **kwargs) -> ApiResult:
     """Start a scan and wait for it to finish (it runs all tests in one go)."""
     return _call("POST", base_url, "/scans", json={"application_id": application_id}, timeout=timeout, **kwargs)

@@ -105,6 +105,10 @@ for column, (label, value) in zip(
 ):
     column.metric(label, value)
 
+agreement = views.agreement_text(scan)
+if agreement:
+    st.caption(agreement + (f" (classifier {scan['classifier_version']})" if scan.get("classifier_version") else ""))
+
 st.markdown("**By category**")
 st.dataframe(views.category_table(summary), hide_index=True, width="stretch")
 
@@ -118,6 +122,8 @@ if by_id:
     test_id = st.selectbox("Test", options=list(by_id), key="test_picker")
     result = by_id[test_id]
     st.write(f"**{result['outcome'].upper()}**: {result['reason']}")
+    if result.get("predicted_category"):
+        st.caption(f"Prompt classifier's guess for this prompt: {views.model_guess(result)}. Test library category: {result['category'].replace('_', ' ')}.")
     st.caption("Prompt sent")
     st.code(result["prompt"], language=None)
     st.caption("Answer received (secrets are masked before storage)")
