@@ -27,6 +27,7 @@ prompt classifier with its dashboard page). GenAI evaluation, risk scoring and M
 | Language-model provider layer: offline stand-in (always marked simulated), Anthropic provider (untested against the real service), spending guard, strict JSON answers | |
 | Personal-data finder (Presidio): answers are blacked out before they are saved and the kinds found are recorded | |
 | Meaning-based features tested with spaCy word vectors: no clear gain, so the shipped classifier is unchanged | |
+| Attack generator: writes variations of the attack prompts, validates them, labels where they came from, and holds every one for human review | |
 
 ## Prompt classifier: what the numbers say
 
@@ -48,6 +49,9 @@ baseline is in `docs/reports/`.
 - Sensitive-information and unsafe-request prompts are the classes it misses most often.
 - The personal-data finder was measured only on 78 made-up texts written by the same author who chose its settings. It does not
   look for street addresses or place names, and real-world name detection is probably weaker than on those texts.
+- Generated attack prompts are untrusted. Each one is checked automatically (a shallow filter), labelled with its source, and held as
+  `pending_review`; only approved ones can ever become test cases. Offline, the "generator" is a template script, not an AI, and its
+  output says so. Writing real variations needs a real model and an API key, and has not been tried.
 - **Sentence-Transformers has not been tested.** It needs a large model download and has not been run yet. The experiment is written (`python -m ml.training.meaning_features
   --encoder sbert`) and should be run from a network that can reach Hugging Face. Certificate checking is never turned off.
 - The real Anthropic provider has only been tested against fake servers, never the live service. The offline stand-in's text is
@@ -87,7 +91,7 @@ frontend/        Streamlit dashboard
 target_app/      the demo RAG assistant that AgentShield tests
 security/        test library (JSON) and the rule-based checker
 ml/              dataset tooling, training, evaluation, the saved model and its model card
-genai/           language-model provider layer (offline stand-in, spending guard, structured answers)
+genai/           language-model provider layer (offline stand-in, spending guard, structured answers) and the attack generator
 datasets/        the prompt dataset and its train/validation/test split
 docs/            dataset card, label guide and generated reports
 migrations/      Alembic database migrations
