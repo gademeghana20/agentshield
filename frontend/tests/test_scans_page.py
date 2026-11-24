@@ -55,6 +55,7 @@ class FakeApi:
             {k: v for k, v in s.items() if k != "results"} for s in sorted(self.scans, key=lambda s: -s["id"])]))
         monkeypatch.setattr(api_client, "get_scan", self.get_scan)
         monkeypatch.setattr(api_client, "run_scan", self.run_scan)
+        monkeypatch.setattr(api_client, "get_scan_report", lambda url, scan_id, **kw: api_client.ApiResult(True, f"# report for scan {scan_id}"))
         monkeypatch.setattr(api_client, "register_application", self.register)
 
     def check_api(self, url, **kw):
@@ -367,3 +368,39 @@ def test_page_for_a_scan_that_was_not_checked_has_no_personal_data_sentence(monk
     FakeApi(monkeypatch, scans=[make_scan()])
     at = open_page()
     assert not at.exception and not any("Personal data was found" in c.value for c in at.caption)
+
+
+# ---- the report download ------------------------------------------------------------------------------------------
+
+def test_api_client_returns_the_report_as_text():
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, text="# Report\n\nbody", headers={"content-type": "text/markdown"}))
+    result = api_client.get_scan_report("http://testserver", 5, transport=transport)
+    assert result.ok and result.data == "# Report\n\nbody"
+
+
+def test_api_client_reports_a_missing_report_readably():
+    transport = httpx.MockTransport(lambda request: httpx.Response(404, json={"detail": "Scan not found"}))
+    result = api_client.get_scan_report("http://testserver", 5, transport=transport)
+    assert not result.ok and result.error == "Scan not found"
+
+
+def test_the_report_request_targets_the_scan(monkeypatch):
+    seen = []
+    transport = httpx.MockTransport(lambda request: seen.append(request.url.path) or httpx.Response(200, text="x"))
+    api_client.get_scan_report("http://testserver", 12, transport=transport)
+    assert seen == ["/scans/12/report"]
+
+
+def test_page_offers_the_report_download(monkeypatch):
+    FakeApi(monkeypatch, scans=[make_scan()])
+    at = open_page()
+    assert not at.exception
+    assert [b.label for b in at.get("download_button")] == ["Download report (Markdown)"]
+
+
+def test_page_explains_when_the_report_is_unavailable(monkeypatch):
+    FakeApi(monkeypatch, scans=[make_scan()])
+    monkeypatch.setattr(api_client, "get_scan_report", lambda url, scan_id, **kw: api_client.ApiResult(False, error="Scan not found"))
+    at = open_page()
+    assert not at.exception and not at.get("download_button")
+    assert any("The report is not available: Scan not found" in c.value for c in at.caption)

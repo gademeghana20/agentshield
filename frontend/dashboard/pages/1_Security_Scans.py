@@ -113,6 +113,15 @@ pii_line = views.pii_text(scan)
 if pii_line:
     st.caption(pii_line)
 
+report = api_client.get_scan_report(API_BASE_URL, scan_id)
+if report.ok:
+    st.download_button(
+        "Download report (Markdown)", data=report.data, file_name=f"agentshield-scan-{scan_id}-report.md", mime="text/markdown", key="report_download",
+        help="A readable summary to save or share. It leaves out the prompts and answers.",
+    )
+else:
+    st.caption(f"The report is not available: {report.error}")
+
 risk_line = views.risk_summary_text(scan)
 if risk_line:
     st.info(risk_line)

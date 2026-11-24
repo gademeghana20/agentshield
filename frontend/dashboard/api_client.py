@@ -71,6 +71,7 @@ def _call(
     params: dict | None = None,
     timeout: float = 10.0,
     transport: httpx.BaseTransport | None = None,
+    as_text: bool = False,
 ) -> ApiResult:
     try:
         with httpx.Client(base_url=base_url, timeout=timeout, transport=transport) as client:
@@ -81,6 +82,8 @@ def _call(
         return ApiResult(ok=False, error=f"Could not reach the API ({type(exc).__name__})")
     if response.status_code >= 400:
         return ApiResult(ok=False, error=_error_text(response))
+    if as_text:
+        return ApiResult(ok=True, data=response.text)
     try:
         return ApiResult(ok=True, data=response.json())
     except ValueError:
@@ -126,3 +129,8 @@ def get_trend(base_url: str, application_id: int, limit: int = 20, **kwargs) -> 
 def compare_scans(base_url: str, baseline: int, candidate: int, **kwargs) -> ApiResult:
     """What changed between two scans (GET /scans/compare)."""
     return _call("GET", base_url, "/scans/compare", params={"baseline": baseline, "candidate": candidate}, **kwargs)
+
+
+def get_scan_report(base_url: str, scan_id: int, **kwargs) -> ApiResult:
+    """The Markdown report for one scan, as text (GET /scans/{id}/report)."""
+    return _call("GET", base_url, f"/scans/{scan_id}/report", as_text=True, **kwargs)

@@ -10,13 +10,13 @@ one of four attack types.
 ## Status
 
 Early development. Phases 1, 2 and 3 are done (security testing engine, then the machine-learning
-prompt classifier with its dashboard page). Phase 4 (GenAI evaluation) is done, and Phase 5 (risk scoring, advice, history) is
-mostly done: a printable or exportable scan report is still missing. MLOps (MLflow) is not started.
+prompt classifier with its dashboard page). Phase 4 (GenAI evaluation) is done, and Phase 5 (risk scoring, advice, history, scan report) is
+done. MLOps (MLflow) is not started.
 
 | Done | Not started |
 |---|---|
 | FastAPI backend with `/health` (reports database status) | Sentence embeddings, LLM-as-a-judge, adversarial test generation, Presidio, RAGAS (Phase 4) |
-| Streamlit dashboard: API check, Security Scans, ML Models and Risk and History pages | A downloadable scan report (rest of Phase 5), MLflow (Phase 6) |
+| Streamlit dashboard: API check, Security Scans, ML Models and Risk and History pages | MLflow and monitoring (Phase 6) |
 | Demo RAG assistant (fictional shop, synthetic documents, TF-IDF retrieval) | Optional integrations (Phase 7) |
 | 21 hand-written security test cases in 5 categories | Docker and CI/CD, deployment, final docs (Phase 8) |
 | Rule-based checker: pass, fail, error, review | |
@@ -36,6 +36,7 @@ mostly done: a printable or exportable scan report is still missing. MLOps (MLfl
 | Plain-language explanations and fix suggestions: each finding gets fixed text (what happened, why it matters, what to do), and a scan lists 'what to fix first', grouped by kind and ordered by risk (`security/risk/guidance.py`) | |
 | Scan history in the API: `GET /scans/compare?baseline=&candidate=` (what got worse, better, new or stopped running, test by test) and `GET /scans/trend?application_id=` (risk of recent scans, oldest first) | |
 | Risk and History dashboard page: the latest scan's headline risk, a chart and table of risk over time, and a before/after comparison of any two scans | |
+| Scan report: `GET /scans/{id}/report` and a download button on the Security Scans page give a Markdown report (headline, what it cannot tell you, what to fix first, other signals, every test by risk, the formula) that leaves out prompts and answers | |
 
 ## Prompt classifier: what the numbers say
 
@@ -71,6 +72,7 @@ baseline is in `docs/reports/`.
 - The fix suggestions are fixed text chosen by rule, not generated per scan, but the wording was drafted by the AI assistant that helped build this project and has **not been reviewed by a security professional**; the dashboard says so beside the advice. It is general (it cannot know how your application is built) and promises no cure. The kind of finding is worked out from the rule checker's reason wording, so a test runs the real checker to notice if that wording changes. An AI-judge concern appears as a recommendation only when the judge is a real model; a script's opinion is not presented as one.
 - Scan comparisons and trends rest on single runs of 21 fixed tests. A target that answers differently each time (a language model) can move between two scans of identical code, so one difference may be luck; every comparison says so. A test that stops running is reported as *not verified now*, never as better, and a trend with fewer than 3 scans says it is too short to be one. The overall direction is read from counts of worse and better tests, with no invented total score.
 - The Risk and History page was tested with Streamlit's test harness (against fake data, and once against the real API in-process); the chart itself has not been looked at in a real browser. It plots one series, the worst risk of each scan, on one axis, with the same numbers in a table beside it.
+- The scan report is meant to be shared, so it omits the prompts sent and the answers received (an answer can quote what leaked), and escapes every typed or target-supplied value (such as the application name) so it cannot add formatting or break the layout. It carries the same limits as the dashboard: one run, a simulated judge is marked as such and never counted, the advice is unreviewed. It has only been read as Markdown text, not opened in a particular viewer, and is not a PDF.
 - The real Anthropic provider has only been tested against fake servers, never the live service. The offline stand-in's text is
   written by a script and says so; it tells us nothing about how good an AI judge would be.
 

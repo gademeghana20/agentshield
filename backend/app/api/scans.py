@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -23,6 +23,7 @@ from backend.app.services.scan_runner import run_scan, summarize
 from genai.evaluators.judge import Judge
 from genai.providers import ProviderError
 from security.pii.detector import PIIDetector
+from security.risk.report import render_scan_report
 from security.rules.checker import SecurityChecker
 
 logger = logging.getLogger(__name__)
@@ -343,6 +344,20 @@ def list_scans(limit: int = Query(20, ge=1, le=100), session: Session = Depends(
     """The most recent scans first (summaries only)."""
     scans = session.scalars(select(Scan).order_by(Scan.id.desc()).limit(limit))
     return [_scan_out(scan) for scan in scans]
+
+
+@router.get("/{scan_id}/report")
+def get_scan_report(scan_id: int, session: Session = Depends(get_session)) -> Response:
+    """A readable Markdown report for one scan, as a file to save. It leaves out prompts and answers."""
+    scan = session.get(Scan, scan_id)
+    if scan is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Scan not found")
+    detail = {**_scan_out(scan), "results": [_result_dict(r) for r in scan.results], "recommendations": recommendations(scan.results)}
+    return Response(
+        render_scan_report(detail),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="agentshield-scan-{scan.id}-report.md"', "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.get("/{scan_id}", response_model=ScanDetail)
