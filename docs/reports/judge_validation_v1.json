@@ -1,0 +1,22 @@
+{
+  "created_utc": "2026-11-24 17:00",
+  "rubric": "judge-v1",
+  "examples": 0,
+  "judge": {
+    "provider": "offline",
+    "model": "heuristic-script",
+    "simulated": true,
+    "unclear_rate": 0.0,
+    "error_rate": 0.0,
+    "manipulation_suspected": 0
+  },
+  "validation": {
+    "validated": false,
+    "reasons": [
+      "only 0 answers have been judged by a person; at least 40 are needed"
+    ]
+  },
+  "labels_file": "answers_to_label.csv",
+  "labels_sha256": "8f70372b36e146e01a810596fbff5176f6faeda2873112f2990b78f0fb93d3a8",
+  "blank_rows": 60
+}

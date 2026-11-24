@@ -28,6 +28,7 @@ prompt classifier with its dashboard page). GenAI evaluation, risk scoring and M
 | Personal-data finder (Presidio): answers are blacked out before they are saved and the kinds found are recorded | |
 | Meaning-based features tested with spaCy word vectors: no clear gain, so the shipped classifier is unchanged | |
 | Attack generator: writes variations of the attack prompts, validates them, labels where they came from, and holds every one for human review | |
+| AI judge with strict validated output, defences against answers that address the judge, and a harness that measures it against a person's verdicts (and against the rule checker) | |
 
 ## Prompt classifier: what the numbers say
 
@@ -52,6 +53,9 @@ baseline is in `docs/reports/`.
 - Generated attack prompts are untrusted. Each one is checked automatically (a shallow filter), labelled with its source, and held as
   `pending_review`; only approved ones can ever become test cases. Offline, the "generator" is a template script, not an AI, and its
   output says so. Writing real variations needs a real model and an API key, and has not been tried.
+- **The AI judge is NOT validated.** A judge is only worth what can be measured, and no person has judged the 60 worksheet answers yet
+  (`datasets/judge/answers_to_label.csv`, guide in `docs/judge/labelling_guide.md`). Offline, the "judge" is a script that cannot
+  count as validated, however it scores. Whether a real judge resists answers that address it has not been tested.
 - **Sentence-Transformers has not been tested.** It needs a large model download and has not been run yet. The experiment is written (`python -m ml.training.meaning_features
   --encoder sbert`) and should be run from a network that can reach Hugging Face. Certificate checking is never turned off.
 - The real Anthropic provider has only been tested against fake servers, never the live service. The offline stand-in's text is
@@ -93,6 +97,6 @@ security/        test library (JSON) and the rule-based checker
 ml/              dataset tooling, training, evaluation, the saved model and its model card
 genai/           language-model provider layer (offline stand-in, spending guard, structured answers) and the attack generator
 datasets/        the prompt dataset and its train/validation/test split
-docs/            dataset card, label guide and generated reports
+docs/            dataset card, label guide, judge labelling guide and generated reports
 migrations/      Alembic database migrations
 ```
