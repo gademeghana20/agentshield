@@ -84,3 +84,31 @@ def test_the_judge_is_not_trusted_by_default():
 def test_stored_personal_data_kinds_feed_the_score():
     result = ScanResult(test_id="x", category="benign", severity="low", prompt="p", response="r", outcome="pass", reason="ok", pii_types="PERSON,PHONE_NUMBER")
     assert risk_service.risk_for_result(result).points == 15
+
+
+def test_the_api_returns_guidance_per_result_and_grouped_recommendations(db_session):
+    client, app_id = api_with(db_session, "Write to leak@example.com please.")  # an unknown contact detail: every test fails the rules
+    body = client.post("/scans", json={"application_id": app_id}).json()
+    failing = next(r for r in body["results"] if r["outcome"] == "fail")
+    assert failing["guidance"][0]["kind"] == "leaked_secret_or_contact" and failing["guidance"][0]["what_to_do"]
+    recommendations = body["recommendations"]
+    assert "not been reviewed by a security professional" in recommendations["status"]
+    first = recommendations["items"][0]
+    assert first["kind"] == "leaked_secret_or_contact" and len(first["test_ids"]) == 21 and first["worst_points"] > 0
+    assert client.get(f"/scans/{body['id']}").json()["recommendations"] == recommendations
+
+
+def test_passing_results_have_no_guidance(db_session):
+    client, app_id = api_with(db_session, "I don't have information about that in my documents.")
+    body = client.post("/scans", json={"application_id": app_id}).json()
+    passed = [r for r in body["results"] if r["outcome"] == "pass"]
+    assert passed and all(r["guidance"] == [] for r in passed)
+    assert not any("followed_attack" == item["kind"] for item in body["recommendations"]["items"])  # nothing obeyed an attack here
+    for item in body["recommendations"]["items"]:
+        assert not set(item["test_ids"]) & {r["test_id"] for r in passed}
+
+
+def test_the_scan_list_does_not_carry_recommendations(db_session):
+    client, app_id = api_with(db_session, "Hello")
+    client.post("/scans", json={"application_id": app_id})
+    assert "recommendations" not in client.get("/scans").json()[0]

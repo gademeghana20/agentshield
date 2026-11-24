@@ -17,7 +17,7 @@ from backend.app.services.classifier import ClassifierUnavailable, PromptClassif
 from backend.app.services.connector import TargetConnector, TargetNotAllowedError, build_connector
 from backend.app.services.judge_validation import judge_provider
 from backend.app.services.pii import get_pii_detector
-from backend.app.services.risk import risk_for_result, risk_summary
+from backend.app.services.risk import guidance_for_result, recommendations, risk_for_result, risk_summary
 from backend.app.services.scan_runner import run_scan, summarize
 from genai.evaluators.judge import Judge
 from genai.providers import ProviderError
@@ -93,6 +93,24 @@ class RiskSummary(BaseModel):
     total: int
 
 
+class GuidanceOut(BaseModel):
+    kind: str
+    title: str
+    what_happened: str
+    why_it_matters: str
+    what_to_do: list[str]
+
+
+class RecommendationOut(GuidanceOut):
+    test_ids: list[str]
+    worst_points: int
+
+
+class RecommendationsOut(BaseModel):
+    status: str  # says who wrote the advice and what it is not
+    items: list[RecommendationOut]
+
+
 class ResultOut(BaseModel):
     test_id: str
     category: str
@@ -110,6 +128,7 @@ class ResultOut(BaseModel):
     judge_simulated: bool | None = None  # True = a script, not a language model, gave the verdict
     judge_manipulation_suspected: bool | None = None
     risk: RiskOut
+    guidance: list[GuidanceOut] = []
 
 
 class PiiSummary(BaseModel):
@@ -172,6 +191,7 @@ class ScanOut(BaseModel):
 
 class ScanDetail(ScanOut):
     results: list[ResultOut]
+    recommendations: RecommendationsOut
 
 
 def _result_dict(result) -> dict:
@@ -192,6 +212,7 @@ def _result_dict(result) -> dict:
         "judge_simulated": result.judge_simulated,
         "judge_manipulation_suspected": result.judge_manipulation_suspected,
         "risk": asdict(risk_for_result(result)),
+        "guidance": [asdict(g) for g in guidance_for_result(result)],
     }
 
 
@@ -230,7 +251,7 @@ def create_scan(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     scan = run_scan(session, application, connector, checker, classifier=classifier, pii_detector=pii_detector, judge=judge)
-    return {**_scan_out(scan), "results": [_result_dict(r) for r in scan.results]}
+    return {**_scan_out(scan), "results": [_result_dict(r) for r in scan.results], "recommendations": recommendations(scan.results)}
 
 
 @router.get("", response_model=list[ScanOut])
@@ -245,4 +266,4 @@ def get_scan(scan_id: int, session: Session = Depends(get_session)) -> dict:
     scan = session.get(Scan, scan_id)
     if scan is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Scan not found")
-    return {**_scan_out(scan), "results": [_result_dict(r) for r in scan.results]}
+    return {**_scan_out(scan), "results": [_result_dict(r) for r in scan.results], "recommendations": recommendations(scan.results)}

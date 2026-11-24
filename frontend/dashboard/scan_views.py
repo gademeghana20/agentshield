@@ -165,6 +165,16 @@ def risk_explanation(result: dict) -> list[str]:
     return lines + list(risk["notes"]) if lines or risk["notes"] else ["No risk found."]
 
 
+def recommendation_heading(item: dict) -> str:
+    """e.g. 'The assistant did what the attack asked (2 tests)'."""
+    count = len(item["test_ids"])
+    return f"{item['title']} ({count} test{'s' if count != 1 else ''})"
+
+
+def recommendation_tests(item: dict) -> str:
+    return "Tests: " + ", ".join(item["test_ids"])
+
+
 def results_table(results: list[dict], outcomes: list[str] | None = None) -> pd.DataFrame:
     """The individual test results, optionally limited to some outcomes."""
     rows = [

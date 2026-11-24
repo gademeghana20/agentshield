@@ -121,6 +121,19 @@ for line in (views.support_summary_text(scan), views.judge_summary_text(scan)):
     if line:
         st.caption(line)
 
+recommendations = scan.get("recommendations") or {}
+if recommendations.get("items"):
+    st.markdown("**What to fix first**")
+    st.caption(recommendations["status"])
+    for item in recommendations["items"]:
+        with st.expander(views.recommendation_heading(item)):
+            st.write(f"**What happened:** {item['what_happened']}")
+            st.write(f"**Why it matters:** {item['why_it_matters']}")
+            st.write("**What to do:**")
+            for step in item["what_to_do"]:
+                st.write(f"- {step}")
+            st.caption(views.recommendation_tests(item))
+
 st.markdown("**By category**")
 st.dataframe(views.category_table(summary), hide_index=True, width="stretch")
 
