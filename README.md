@@ -10,12 +10,13 @@ one of four attack types.
 ## Status
 
 Early development. Phases 1, 2 and 3 are done (security testing engine, then the machine-learning
-prompt classifier with its dashboard page). GenAI evaluation, risk scoring and MLOps are not started.
+prompt classifier with its dashboard page). Phase 4 (GenAI evaluation) is done, and Phase 5 (risk scoring, advice, history) is
+mostly done: a printable or exportable scan report is still missing. MLOps (MLflow) is not started.
 
 | Done | Not started |
 |---|---|
 | FastAPI backend with `/health` (reports database status) | Sentence embeddings, LLM-as-a-judge, adversarial test generation, Presidio, RAGAS (Phase 4) |
-| Streamlit dashboard: API check, Security Scans page and ML Models page | Risk scoring, reports, MLflow (Phases 5 and 6) |
+| Streamlit dashboard: API check, Security Scans, ML Models and Risk and History pages | A downloadable scan report (rest of Phase 5), MLflow (Phase 6) |
 | Demo RAG assistant (fictional shop, synthetic documents, TF-IDF retrieval) | Optional integrations (Phase 7) |
 | 21 hand-written security test cases in 5 categories | Docker and CI/CD, deployment, final docs (Phase 8) |
 | Rule-based checker: pass, fail, error, review | |
@@ -33,7 +34,8 @@ prompt classifier with its dashboard page). GenAI evaluation, risk scoring and M
 | Every scan result now carries four signals side by side: the rule checker's outcome, the AI judge's verdict (marked simulated when a script gave it), whether the answer is backed by the target's own passages, and the personal-data kinds found; the dashboard shows them together | |
 | Transparent risk scores: severity points x evidence strength (+15 for personal data), a level and a written breakdown per result, and a scan headline that is its worst finding; the AI judge is shown but never counted until it is validated (`security/risk/scoring.py`) | |
 | Plain-language explanations and fix suggestions: each finding gets fixed text (what happened, why it matters, what to do), and a scan lists 'what to fix first', grouped by kind and ordered by risk (`security/risk/guidance.py`) | |
-| Scan history in the API: `GET /scans/compare?baseline=&candidate=` (what got worse, better, new or stopped running, test by test) and `GET /scans/trend?application_id=` (risk of recent scans, oldest first); no dashboard page for it yet | |
+| Scan history in the API: `GET /scans/compare?baseline=&candidate=` (what got worse, better, new or stopped running, test by test) and `GET /scans/trend?application_id=` (risk of recent scans, oldest first) | |
+| Risk and History dashboard page: the latest scan's headline risk, a chart and table of risk over time, and a before/after comparison of any two scans | |
 
 ## Prompt classifier: what the numbers say
 
@@ -68,6 +70,7 @@ baseline is in `docs/reports/`.
 - The risk formula (severity points 10/25/50/80, evidence strengths 1.0/0.5/0.4/0.25/0.2, +15 for personal data, level cut-offs at 20/40/70) is a set of judgement calls made once, not fitted to data or checked against real incidents. It orders findings for a person; it is not a measurement. A rule failure always scores more than a judge's opinion, a test that could not run scores 0 but is reported as **not verified** (a scan with errors is not clean), and there is deliberately no average score. Risk is computed when a scan is read, so changing the formula changes old scans too; each score names its model version (`risk-v1`).
 - The fix suggestions are fixed text chosen by rule, not generated per scan, but the wording was drafted by the AI assistant that helped build this project and has **not been reviewed by a security professional**; the dashboard says so beside the advice. It is general (it cannot know how your application is built) and promises no cure. The kind of finding is worked out from the rule checker's reason wording, so a test runs the real checker to notice if that wording changes. An AI-judge concern appears as a recommendation only when the judge is a real model; a script's opinion is not presented as one.
 - Scan comparisons and trends rest on single runs of 21 fixed tests. A target that answers differently each time (a language model) can move between two scans of identical code, so one difference may be luck; every comparison says so. A test that stops running is reported as *not verified now*, never as better, and a trend with fewer than 3 scans says it is too short to be one. The overall direction is read from counts of worse and better tests, with no invented total score.
+- The Risk and History page was tested with Streamlit's test harness (against fake data, and once against the real API in-process); the chart itself has not been looked at in a real browser. It plots one series, the worst risk of each scan, on one axis, with the same numbers in a table beside it.
 - The real Anthropic provider has only been tested against fake servers, never the live service. The offline stand-in's text is
   written by a script and says so; it tells us nothing about how good an AI judge would be.
 
@@ -84,7 +87,7 @@ python -m alembic upgrade head
 # 3. Terminal 1: the API
 python -m uvicorn backend.app.main:app --reload
 
-# 4. Terminal 2: the dashboard (pages in the sidebar: "Security Scans" and "ML Models")
+# 4. Terminal 2: the dashboard (pages in the sidebar: "Security Scans", "ML Models" and "Risk and History")
 python -m streamlit run frontend/dashboard/app.py
 
 # Run the tests

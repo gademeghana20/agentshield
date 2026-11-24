@@ -116,3 +116,13 @@ def classify_prompt(base_url: str, text: str, **kwargs) -> ApiResult:
 def run_scan(base_url: str, application_id: int, timeout: float = 180.0, **kwargs) -> ApiResult:
     """Start a scan and wait for it to finish (it runs all tests in one go)."""
     return _call("POST", base_url, "/scans", json={"application_id": application_id}, timeout=timeout, **kwargs)
+
+
+def get_trend(base_url: str, application_id: int, limit: int = 20, **kwargs) -> ApiResult:
+    """The risk of an application's recent scans, oldest first (GET /scans/trend)."""
+    return _call("GET", base_url, "/scans/trend", params={"application_id": application_id, "limit": limit}, **kwargs)
+
+
+def compare_scans(base_url: str, baseline: int, candidate: int, **kwargs) -> ApiResult:
+    """What changed between two scans (GET /scans/compare)."""
+    return _call("GET", base_url, "/scans/compare", params={"baseline": baseline, "candidate": candidate}, **kwargs)
