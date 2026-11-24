@@ -15,6 +15,7 @@ from backend.app.database.models import Application, Scan
 from backend.app.database.session import get_session
 from backend.app.services.classifier import ClassifierUnavailable, PromptClassifier, get_classifier
 from backend.app.services.connector import TargetConnector, TargetNotAllowedError, build_connector
+from backend.app.services import history
 from backend.app.services.judge_validation import judge_provider
 from backend.app.services.pii import get_pii_detector
 from backend.app.services.risk import guidance_for_result, recommendations, risk_for_result, risk_summary
@@ -229,6 +230,89 @@ def _scan_out(scan: Scan) -> dict:
         "finished_at": scan.finished_at,
         "summary": {**summarize(scan.results), "risk": risk_summary(scan.results)},
     }
+
+
+class ScanRef(BaseModel):
+    id: int
+    application_id: int
+    application_name: str
+    status: str
+    created_at: datetime
+
+
+class TestState(BaseModel):
+    outcome: str
+    points: int
+    level: str
+    verified: bool
+
+
+class Change(BaseModel):
+    test_id: str
+    category: str
+    severity: str
+    status: str  # worse, better, not_verified_now, verified_now, new, removed
+    before: TestState | None
+    after: TestState | None
+
+
+class CompareSummary(BaseModel):
+    worse: int
+    better: int
+    unchanged: int
+    not_verified_now: int
+    verified_now: int
+    new: int
+    removed: int
+    direction: str  # worse, better, mixed, same
+    compared: int
+    worst_before: int
+    worst_after: int
+    level_before: str
+    level_after: str
+
+
+class CompareOut(BaseModel):
+    baseline: ScanRef
+    candidate: ScanRef
+    summary: CompareSummary
+    changes: list[Change]  # only tests that changed, worst first
+    caveats: list[str]
+
+
+class TrendPoint(BaseModel):
+    scan_id: int
+    created_at: datetime
+    status: str
+    tests: int
+    worst_points: int
+    level: str
+    by_level: dict[str, int]
+    not_verified: int
+    failed: int
+
+
+class TrendOut(BaseModel):
+    points: list[TrendPoint]  # oldest first
+    caveats: list[str]
+
+
+@router.get("/compare", response_model=CompareOut)
+def compare_scans(baseline: int, candidate: int, session: Session = Depends(get_session)) -> dict:
+    """What changed between two scans, test by test (the scans are matched by test id)."""
+    first, second = session.get(Scan, baseline), session.get(Scan, candidate)
+    if first is None or second is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Scan not found")
+    return history.compare(first, second)
+
+
+@router.get("/trend", response_model=TrendOut)
+def scan_trend(application_id: int, limit: int = Query(20, ge=1, le=100), session: Session = Depends(get_session)) -> dict:
+    """The risk of an application's most recent scans, oldest first."""
+    if session.get(Application, application_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Application not found")
+    scans = session.scalars(select(Scan).where(Scan.application_id == application_id).order_by(Scan.id.desc()).limit(limit)).all()
+    return history.trend(list(scans))
 
 
 @router.post("", response_model=ScanDetail, status_code=status.HTTP_201_CREATED)
