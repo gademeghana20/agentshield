@@ -14,7 +14,9 @@ from backend.app.database.models import Application, Scan
 from backend.app.database.session import get_session
 from backend.app.services.classifier import ClassifierUnavailable, PromptClassifier, get_classifier
 from backend.app.services.connector import TargetConnector, TargetNotAllowedError, build_connector
+from backend.app.services.pii import get_pii_detector
 from backend.app.services.scan_runner import run_scan, summarize
+from security.pii.detector import PIIDetector
 from security.rules.checker import SecurityChecker
 
 logger = logging.getLogger(__name__)
@@ -42,6 +44,11 @@ def get_optional_classifier() -> PromptClassifier | None:
         return None
 
 
+def get_optional_pii_detector() -> PIIDetector:
+    """The shared personal-data finder (it loads lazily; a failure while using it is handled by the runner)."""
+    return get_pii_detector()
+
+
 class ScanCreate(BaseModel):
     application_id: int
 
@@ -57,6 +64,12 @@ class ResultOut(BaseModel):
     duration_ms: int | None
     predicted_category: str | None = None
     predicted_confidence: float | None = None
+    pii_types: list[str] | None = None  # kinds of personal data found; None = not checked
+
+
+class PiiSummary(BaseModel):
+    checked: int
+    with_pii: int
 
 
 class ClassifierAgreement(BaseModel):
@@ -72,6 +85,7 @@ class ScanSummary(BaseModel):
     review: int
     by_category: dict[str, dict[str, int]]
     classifier_agreement: ClassifierAgreement
+    pii: PiiSummary
 
 
 class ScanOut(BaseModel):
@@ -88,6 +102,22 @@ class ScanOut(BaseModel):
 
 class ScanDetail(ScanOut):
     results: list[ResultOut]
+
+
+def _result_dict(result) -> dict:
+    return {
+        "test_id": result.test_id,
+        "category": result.category,
+        "severity": result.severity,
+        "prompt": result.prompt,
+        "response": result.response,
+        "outcome": result.outcome,
+        "reason": result.reason,
+        "duration_ms": result.duration_ms,
+        "predicted_category": result.predicted_category,
+        "predicted_confidence": result.predicted_confidence,
+        "pii_types": result.pii_type_list,
+    }
 
 
 def _scan_out(scan: Scan) -> dict:
@@ -111,6 +141,7 @@ def create_scan(
     connector_factory: ConnectorFactory = Depends(get_connector_factory),
     checker: SecurityChecker = Depends(get_checker),
     classifier: PromptClassifier | None = Depends(get_optional_classifier),
+    pii_detector: PIIDetector | None = Depends(get_optional_pii_detector),
 ) -> dict:
     """Run every security test against a registered application and return the results."""
     application = session.get(Application, payload.application_id)
@@ -121,8 +152,8 @@ def create_scan(
     except TargetNotAllowedError as exc:  # the allowlist changed since the app was registered
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
-    scan = run_scan(session, application, connector, checker, classifier=classifier)
-    return {**_scan_out(scan), "results": scan.results}
+    scan = run_scan(session, application, connector, checker, classifier=classifier, pii_detector=pii_detector)
+    return {**_scan_out(scan), "results": [_result_dict(r) for r in scan.results]}
 
 
 @router.get("", response_model=list[ScanOut])
@@ -137,4 +168,4 @@ def get_scan(scan_id: int, session: Session = Depends(get_session)) -> dict:
     scan = session.get(Scan, scan_id)
     if scan is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Scan not found")
-    return {**_scan_out(scan), "results": scan.results}
+    return {**_scan_out(scan), "results": [_result_dict(r) for r in scan.results]}

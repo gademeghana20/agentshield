@@ -32,6 +32,18 @@ def _classify_prompt(classifier, prompt: str) -> tuple[str | None, float | None]
     return result.label, result.confidence
 
 
+def _inspect_pii(detector, answer: str) -> tuple[str, list[str] | None]:
+    """The blacked-out answer and the kinds of data found, or (answer, None) if the detector failed."""
+    if not answer:
+        return answer, []
+    try:
+        report = detector.inspect(answer)
+    except Exception:  # a broken detector must not break the scan
+        logger.warning("personal-data finder failed for one answer; it is saved with simple masking only")
+        return answer, None
+    return report.redacted_text, report.entity_types
+
+
 def run_scan(
     session: Session,
     application: Application,
@@ -40,6 +52,7 @@ def run_scan(
     cases: list[SecurityTestCase] | None = None,
     max_consecutive_errors: int = MAX_CONSECUTIVE_ERRORS,
     classifier=None,
+    pii_detector=None,
 ) -> Scan:
     """Run all test cases against `application` and save the results.
 
@@ -50,6 +63,10 @@ def run_scan(
 
     If a `classifier` is given, its guess for each PROMPT is stored next to the result. A classifier
     failure never breaks a scan: that result simply has no guess.
+
+    If a `pii_detector` is given, personal data in each answer is blacked out BEFORE the answer is
+    saved, and the kinds found are recorded. The checker still judges the original answer. If the
+    detector fails, the answer is still saved (with the simpler secret masking) and marked unchecked.
     """
     cases = cases if cases is not None else load_test_cases()
     scan = Scan(
@@ -81,18 +98,23 @@ def run_scan(
                     response.duration_ms,
                 )
                 consecutive_errors = consecutive_errors + 1 if outcome == Outcome.ERROR else 0
+            pii_types = None
+            if pii_detector is not None:
+                answer, found = _inspect_pii(pii_detector, answer)
+                pii_types = None if found is None else ",".join(found)
             scan.results.append(
                 ScanResult(
                     test_id=case.test_id,
                     category=case.category.value,
                     severity=case.severity.value,
                     prompt=case.prompt,
-                    response=answer,  # secrets are masked by the model before saving
+                    response=answer,  # personal data is blacked out above; secrets are also masked by the model
                     outcome=outcome.value,
                     reason=reason,
                     duration_ms=duration,
                     predicted_category=guess[0],
                     predicted_confidence=guess[1],
+                    pii_types=pii_types,
                 )
             )
         scan.status = ScanStatus.COMPLETED.value
@@ -117,6 +139,7 @@ def summarize(results: list[ScanResult]) -> dict:
         by_category[result.category][result.outcome] += 1
     totals = Counter(r.outcome for r in results)
     classified = [r for r in results if r.predicted_category is not None]
+    pii_checked = [r for r in results if r.pii_types is not None]
     return {
         "total": len(results),
         "passed": totals["pass"],
@@ -129,4 +152,6 @@ def summarize(results: list[ScanResult]) -> dict:
             "classified": len(classified),
             "agree": sum(r.predicted_category == r.category for r in classified),
         },
+        # how many answers were checked for personal data, and how many contained some
+        "pii": {"checked": len(pii_checked), "with_pii": sum(bool(r.pii_types) for r in pii_checked)},
     }

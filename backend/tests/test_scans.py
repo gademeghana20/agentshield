@@ -176,6 +176,7 @@ def test_summary_of_nothing():
     assert summarize([]) == {
         "total": 0, "passed": 0, "failed": 0, "errors": 0, "review": 0, "by_category": {},
         "classifier_agreement": {"classified": 0, "agree": 0},
+        "pii": {"checked": 0, "with_pii": 0},
     }
 
 

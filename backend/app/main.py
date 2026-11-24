@@ -6,6 +6,8 @@ Then open http://127.0.0.1:8000/health and http://127.0.0.1:8000/docs
 """
 
 import logging
+import threading
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Response, status
 
@@ -14,12 +16,23 @@ from backend.app.api import applications, classify, scans, target
 from backend.app.core.config import get_settings
 from backend.app.core.logging_config import setup_logging
 from backend.app.database.session import check_connection
+from backend.app.services.pii import warm_up_pii_detector
 
 settings = get_settings()
 setup_logging(settings.log_level)
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title=settings.app_name, version=__version__)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """When the API really starts (not in plain tests), load the slow models in the background."""
+    if settings.warm_up_models:
+        threading.Thread(target=warm_up_pii_detector, name="pii-warm-up", daemon=True).start()
+    yield
+
+
+app = FastAPI(title=settings.app_name, version=__version__, lifespan=lifespan)
 app.include_router(target.router)
 app.include_router(applications.router)
 app.include_router(scans.router)

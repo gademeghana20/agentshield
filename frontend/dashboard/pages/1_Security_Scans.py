@@ -109,6 +109,10 @@ agreement = views.agreement_text(scan)
 if agreement:
     st.caption(agreement + (f" (classifier {scan['classifier_version']})" if scan.get("classifier_version") else ""))
 
+pii_line = views.pii_text(scan)
+if pii_line:
+    st.caption(pii_line)
+
 st.markdown("**By category**")
 st.dataframe(views.category_table(summary), hide_index=True, width="stretch")
 

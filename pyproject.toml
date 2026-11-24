@@ -1,5 +1,5 @@
 [tool.pytest.ini_options]
 # Where the tests live, and where Python should look for our packages.
 # "frontend/dashboard" is added because Streamlit runs app.py with its own folder on the path.
-testpaths = ["backend/tests", "frontend/tests", "ml/tests"]
+testpaths = ["backend/tests", "frontend/tests", "ml/tests", "genai/tests", "security/tests"]
 pythonpath = [".", "frontend/dashboard"]

@@ -24,6 +24,8 @@ prompt classifier with its dashboard page). GenAI evaluation, risk scoring and M
 | Prompt dataset (504 synthetic prompts), leak-proof split, model comparison | |
 | Prompt classifier (TF-IDF words + characters, Logistic Regression) with calibrated confidence and a model card | |
 | `POST /classify`; every scan stores the classifier's guess for each prompt | |
+| Language-model provider layer: offline stand-in (always marked simulated), Anthropic provider (untested against the real service), spending guard, strict JSON answers | |
+| Personal-data finder (Presidio): answers are blacked out before they are saved and the kinds found are recorded | |
 
 ## Prompt classifier: what the numbers say
 
@@ -43,6 +45,10 @@ baseline is in `docs/reports/`.
   scored about the same on it. Treat the classifier as a suggestion for a human, not as a way to
   block users.
 - Sensitive-information and unsafe-request prompts are the classes it misses most often.
+- The personal-data finder was measured only on 78 made-up texts written by the same author who chose its settings. It does not
+  look for street addresses or place names, and real-world name detection is probably weaker than on those texts.
+- The real Anthropic provider has only been tested against fake servers, never the live service. The offline stand-in's text is
+  written by a script and says so; it tells us nothing about how good an AI judge would be.
 
 ## Run it (Windows, PowerShell, from the project folder)
 
@@ -78,6 +84,7 @@ frontend/        Streamlit dashboard
 target_app/      the demo RAG assistant that AgentShield tests
 security/        test library (JSON) and the rule-based checker
 ml/              dataset tooling, training, evaluation, the saved model and its model card
+genai/           language-model provider layer (offline stand-in, spending guard, structured answers)
 datasets/        the prompt dataset and its train/validation/test split
 docs/            dataset card, label guide and generated reports
 migrations/      Alembic database migrations

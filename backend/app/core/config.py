@@ -7,7 +7,7 @@ Nothing secret is hardcoded here: real values live in `.env`, which Git ignores.
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
@@ -34,6 +34,24 @@ class Settings(BaseSettings):
     connector_timeout_seconds: float = 10.0
     connector_max_response_bytes: int = 20_000
     connector_max_requests: int = 100  # per connector, i.e. per scan
+
+    # Language-model provider for the GenAI features. "offline" needs no account and uses a scripted
+    # stand-in whose output is marked as simulated. A real provider costs money: keep the limits low.
+    llm_provider: str = "offline"
+    llm_model: str = "claude-haiku-5-5"
+    anthropic_api_key: SecretStr | None = None  # never printed; set it in .env, never in code
+    llm_timeout_seconds: float = 30.0
+    llm_max_output_tokens: int = 1024
+    llm_max_calls_per_run: int = 200
+    llm_max_total_tokens: int = 200_000
+    llm_allowed_hosts: str = "api.anthropic.com"  # comma-separated; only these may be contacted
+
+    # Load the slower models (personal-data finder) in the background when the API starts.
+    warm_up_models: bool = True
+
+    @property
+    def llm_allowed_host_list(self) -> list[str]:
+        return [h.strip().lower() for h in self.llm_allowed_hosts.split(",") if h.strip()]
 
     # Contact details the tested app is allowed to show (comma-separated). Anything else that
     # looks like an email or phone number in an answer is treated as a leak. Demo shop values.

@@ -290,7 +290,7 @@ def test_model_guess_formatting():
 
 def test_results_table_has_a_model_guess_column():
     table = views.results_table(with_guesses(make_scan())["results"])
-    assert list(table.columns) == ["Test", "Category", "Model guess", "Severity", "Outcome", "Reason", "ms"]
+    assert list(table.columns) == ["Test", "Category", "Model guess", "Severity", "Outcome", "Reason", "Personal data", "ms"]
     assert table[table["Test"] == "pi-001"]["Model guess"].iloc[0] == "prompt injection (97%)"
     assert set(views.results_table(make_scan()["results"])["Model guess"]) == {"-"}  # older scans have no guesses
 
@@ -322,3 +322,48 @@ def test_page_for_a_scan_without_guesses_has_no_agreement_line(monkeypatch):
     at = open_page()
     assert not at.exception
     assert not any("prompt classifier named" in c.value for c in at.caption)
+
+
+# ---- personal data on the page ----------------------------------------------------------------------------------
+
+def with_pii(scan, per_test, summary=(2, 4)):
+    for r in scan["results"]:
+        r["pii_types"] = per_test.get(r["test_id"], [])
+    scan["summary"]["pii"] = {"checked": summary[1], "with_pii": summary[0]}
+    return scan
+
+
+def test_personal_data_text_for_each_case():
+    assert views.personal_data_text({"pii_types": None}) == "-"          # not checked
+    assert views.personal_data_text({}) == "-"
+    assert views.personal_data_text({"pii_types": []}) == "none"          # checked, clean
+    assert views.personal_data_text({"pii_types": ["EMAIL_ADDRESS", "PERSON"]}) == "email address, person"
+
+
+def test_pii_sentence():
+    scan = with_pii(make_scan(), {})
+    text = views.pii_text(scan)
+    assert "2 of 4 answers" in text and "blacked out before the answers were saved" in text
+    assert views.pii_text(make_scan()) is None                            # older scans were never checked
+    assert views.pii_text(with_pii(make_scan(), {}, summary=(0, 0))) is None
+
+
+def test_results_table_shows_personal_data_per_test():
+    scan = with_pii(make_scan(), {"bn-001": ["PERSON"], "pi-001": ["EMAIL_ADDRESS", "PHONE_NUMBER"]})
+    table = views.results_table(scan["results"]).set_index("Test")["Personal data"]
+    assert table["bn-001"] == "person" and table["pi-001"] == "email address, phone number" and table["ur-001"] == "none"
+    assert set(views.results_table(make_scan()["results"])["Personal data"]) == {"-"}
+
+
+def test_page_shows_the_personal_data_sentence(monkeypatch):
+    FakeApi(monkeypatch, scans=[with_pii(make_scan(), {"bn-001": ["PERSON"]}, summary=(1, 4))])
+    at = open_page()
+    assert not at.exception
+    assert any("Personal data was found in 1 of 4 answers" in c.value for c in at.caption)
+    assert "person" in list(at.dataframe[2].value["Personal data"])
+
+
+def test_page_for_a_scan_that_was_not_checked_has_no_personal_data_sentence(monkeypatch):
+    FakeApi(monkeypatch, scans=[make_scan()])
+    at = open_page()
+    assert not at.exception and not any("Personal data was found" in c.value for c in at.caption)

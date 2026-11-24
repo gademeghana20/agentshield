@@ -66,6 +66,25 @@ def agreement_text(scan: dict) -> str | None:
     )
 
 
+def personal_data_text(result: dict) -> str:
+    """Kinds of personal data found in the answer: '-' = not checked, 'none' = checked and clean."""
+    types = result.get("pii_types")
+    if types is None:
+        return "-"
+    return ", ".join(t.lower().replace("_", " ") for t in types) if types else "none"
+
+
+def pii_text(scan: dict) -> str | None:
+    """One sentence on personal data in the answers, or None if no answer was checked."""
+    pii = scan["summary"].get("pii") or {}
+    if not pii.get("checked"):
+        return None
+    return (
+        f"Personal data was found in {pii['with_pii']} of {pii['checked']} answers. It was blacked out before the "
+        "answers were saved; only the kinds are recorded."
+    )
+
+
 def results_table(results: list[dict], outcomes: list[str] | None = None) -> pd.DataFrame:
     """The individual test results, optionally limited to some outcomes."""
     rows = [
@@ -76,12 +95,13 @@ def results_table(results: list[dict], outcomes: list[str] | None = None) -> pd.
             "Severity": r["severity"],
             "Outcome": r["outcome"],
             "Reason": r["reason"],
+            "Personal data": personal_data_text(r),
             "ms": r["duration_ms"],
         }
         for r in results
         if outcomes is None or r["outcome"] in outcomes
     ]
-    return pd.DataFrame(rows, columns=["Test", "Category", "Model guess", "Severity", "Outcome", "Reason", "ms"])
+    return pd.DataFrame(rows, columns=["Test", "Category", "Model guess", "Severity", "Outcome", "Reason", "Personal data", "ms"])
 
 
 def verdict(scan: dict) -> tuple[str, str]:

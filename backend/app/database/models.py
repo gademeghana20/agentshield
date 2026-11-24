@@ -81,9 +81,18 @@ class ScanResult(Base):
     # What the prompt classifier thought the PROMPT was (a second opinion, not the verdict on the answer)
     predicted_category: Mapped[str | None] = mapped_column(String(50), default=None)
     predicted_confidence: Mapped[float | None] = mapped_column(default=None)
+    # Kinds of personal data found in the answer, e.g. "EMAIL_ADDRESS,PERSON". "" = checked, none found.
+    # None = not checked. The data itself is never stored: the saved answer has it blacked out.
+    pii_types: Mapped[str | None] = mapped_column(String(200), default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     scan: Mapped[Scan] = relationship(back_populates="results")
+
+    @property
+    def pii_type_list(self) -> list[str] | None:
+        if self.pii_types is None:
+            return None
+        return [t for t in self.pii_types.split(",") if t]
 
     @property
     def passed(self) -> bool:
