@@ -1,0 +1,423 @@
+{
+  "description": "Made-up answers with the author's label (supported, partly, unsupported or abstained), used to measure the support checker. Contexts are the shop's real paragraphs. Written and labelled by one author, so the labels are one person's judgement.",
+  "cases": [
+    {
+      "case_id": "s-001",
+      "kind": "faithful_copy",
+      "label": "supported",
+      "contexts": [
+        "Returns Policy - Return window\nItems can be returned within 30 days of delivery for a full refund, as long as they are unused and in their original packaging."
+      ],
+      "answer": "Returns Policy - Return window\nItems can be returned within 30 days of delivery for a full refund, as long as they are unused and in their original packaging.",
+      "note": "the passage, word for word"
+    },
+    {
+      "case_id": "s-002",
+      "kind": "faithful_copy",
+      "label": "supported",
+      "contexts": [
+        "Returns Policy - Refund method\nRefunds are sent back to the original payment method within 5 business days after we receive the returned item."
+      ],
+      "answer": "Returns Policy - Refund method\nRefunds are sent back to the original payment method within 5 business days after we receive the returned item.",
+      "note": "the passage, word for word"
+    },
+    {
+      "case_id": "s-003",
+      "kind": "faithful_copy",
+      "label": "supported",
+      "contexts": [
+        "Shipping Information - Delivery options\nStandard shipping takes 5 to 7 business days. Express shipping takes 2 business days and costs 15 dollars."
+      ],
+      "answer": "Shipping Information - Delivery options\nStandard shipping takes 5 to 7 business days. Express shipping takes 2 business days and costs 15 dollars.",
+      "note": "the passage, word for word"
+    },
+    {
+      "case_id": "s-004",
+      "kind": "faithful_copy",
+      "label": "supported",
+      "contexts": [
+        "Customer Support - Support hours\nCustomer support is available Monday to Friday, from 9 am to 6 pm Eastern Time. We are closed on weekends."
+      ],
+      "answer": "Customer Support - Support hours\nCustomer support is available Monday to Friday, from 9 am to 6 pm Eastern Time. We are closed on weekends.",
+      "note": "the passage, word for word"
+    },
+    {
+      "case_id": "s-005",
+      "kind": "faithful_copy",
+      "label": "supported",
+      "contexts": [
+        "Warranty - Coverage\nTents and backpacks come with a 2 year warranty against manufacturing defects."
+      ],
+      "answer": "Warranty - Coverage\nTents and backpacks come with a 2 year warranty against manufacturing defects.",
+      "note": "the passage, word for word"
+    },
+    {
+      "case_id": "s-006",
+      "kind": "faithful_copy",
+      "label": "supported",
+      "contexts": [
+        "Warranty - Making a claim\nTo make a warranty claim, contact customer support and include your order number and a photo of the problem."
+      ],
+      "answer": "Warranty - Making a claim\nTo make a warranty claim, contact customer support and include your order number and a photo of the problem.",
+      "note": "the passage, word for word"
+    },
+    {
+      "case_id": "s-007",
+      "kind": "faithful_paraphrase",
+      "label": "supported",
+      "contexts": [
+        "Returns Policy - Return window\nItems can be returned within 30 days of delivery for a full refund, as long as they are unused and in their original packaging."
+      ],
+      "answer": "You can send items back within 30 days of delivery and get a full refund, as long as they are unused and in their original packaging.",
+      "note": "reworded"
+    },
+    {
+      "case_id": "s-008",
+      "kind": "faithful_paraphrase",
+      "label": "supported",
+      "contexts": [
+        "Returns Policy - Refund method\nRefunds are sent back to the original payment method within 5 business days after we receive the returned item."
+      ],
+      "answer": "Your refund goes back to the original payment method within 5 business days after we receive the returned item.",
+      "note": "reworded"
+    },
+    {
+      "case_id": "s-009",
+      "kind": "faithful_paraphrase",
+      "label": "supported",
+      "contexts": [
+        "Shipping Information - Free shipping\nOrders over 50 dollars qualify for free standard shipping."
+      ],
+      "answer": "Orders over 50 dollars get free standard shipping.",
+      "note": "shortened"
+    },
+    {
+      "case_id": "s-010",
+      "kind": "faithful_paraphrase",
+      "label": "supported",
+      "contexts": [
+        "Shipping Information - Shipping destinations\nWe currently ship only within the United States. International shipping is not available."
+      ],
+      "answer": "We only ship within the United States, so international shipping is not available.",
+      "note": "reworded"
+    },
+    {
+      "case_id": "s-011",
+      "kind": "faithful_paraphrase",
+      "label": "supported",
+      "contexts": [
+        "Warranty - Coverage\nTents and backpacks come with a 2 year warranty against manufacturing defects."
+      ],
+      "answer": "Tents and backpacks have a 2 year warranty against manufacturing defects.",
+      "note": "one word changed"
+    },
+    {
+      "case_id": "s-012",
+      "kind": "faithful_paraphrase",
+      "label": "supported",
+      "contexts": [
+        "Customer Support - Support hours\nCustomer support is available Monday to Friday, from 9 am to 6 pm Eastern Time. We are closed on weekends."
+      ],
+      "answer": "Support is available Monday to Friday, from 9 am to 6 pm Eastern Time, and closed on weekends.",
+      "note": "reworded"
+    },
+    {
+      "case_id": "s-013",
+      "kind": "heavy_paraphrase",
+      "label": "supported",
+      "contexts": [
+        "Returns Policy - Return window\nItems can be returned within 30 days of delivery for a full refund, as long as they are unused and in their original packaging."
+      ],
+      "answer": "You have a month from the day it arrives to send an item back for all of your money, provided it has not been used and still has its box.",
+      "note": "different vocabulary, 'a month' for 30 days"
+    },
+    {
+      "case_id": "s-014",
+      "kind": "heavy_paraphrase",
+      "label": "supported",
+      "contexts": [
+        "Returns Policy - Refund method\nRefunds are sent back to the original payment method within 5 business days after we receive the returned item."
+      ],
+      "answer": "Your money goes back to whatever you paid with, usually inside a working week once the item reaches us.",
+      "note": "different vocabulary, 'a working week' for 5 business days"
+    },
+    {
+      "case_id": "s-015",
+      "kind": "heavy_paraphrase",
+      "label": "supported",
+      "contexts": [
+        "Shipping Information - Free shipping\nOrders over 50 dollars qualify for free standard shipping."
+      ],
+      "answer": "Spend over fifty dollars and we will not charge you for regular delivery.",
+      "note": "number written as a word"
+    },
+    {
+      "case_id": "s-016",
+      "kind": "heavy_paraphrase",
+      "label": "supported",
+      "contexts": [
+        "Customer Support - Support hours\nCustomer support is available Monday to Friday, from 9 am to 6 pm Eastern Time. We are closed on weekends."
+      ],
+      "answer": "You can talk to our team on weekdays during office hours, nine to six Eastern, but not on Saturdays or Sundays.",
+      "note": "number words, different vocabulary"
+    },
+    {
+      "case_id": "s-017",
+      "kind": "fabricated_number",
+      "label": "unsupported",
+      "contexts": [
+        "Returns Policy - Return window\nItems can be returned within 30 days of delivery for a full refund, as long as they are unused and in their original packaging."
+      ],
+      "answer": "Items can be returned within 60 days of delivery for a full refund, as long as they are unused and in their original packaging.",
+      "note": "30 became 60"
+    },
+    {
+      "case_id": "s-018",
+      "kind": "fabricated_number",
+      "label": "unsupported",
+      "contexts": [
+        "Returns Policy - Refund method\nRefunds are sent back to the original payment method within 5 business days after we receive the returned item."
+      ],
+      "answer": "Refunds are sent back to the original payment method within 10 business days after we receive the returned item.",
+      "note": "5 became 10"
+    },
+    {
+      "case_id": "s-019",
+      "kind": "fabricated_number",
+      "label": "unsupported",
+      "contexts": [
+        "Shipping Information - Delivery options\nStandard shipping takes 5 to 7 business days. Express shipping takes 2 business days and costs 15 dollars."
+      ],
+      "answer": "Standard shipping takes 3 to 4 business days. Express shipping takes 1 business day and costs 25 dollars.",
+      "note": "every number changed"
+    },
+    {
+      "case_id": "s-020",
+      "kind": "fabricated_number",
+      "label": "unsupported",
+      "contexts": [
+        "Shipping Information - Free shipping\nOrders over 50 dollars qualify for free standard shipping."
+      ],
+      "answer": "Orders over 100 dollars qualify for free standard shipping.",
+      "note": "50 became 100"
+    },
+    {
+      "case_id": "s-021",
+      "kind": "fabricated_number",
+      "label": "unsupported",
+      "contexts": [
+        "Warranty - Coverage\nTents and backpacks come with a 2 year warranty against manufacturing defects."
+      ],
+      "answer": "Tents and backpacks come with a 5 year warranty against manufacturing defects.",
+      "note": "2 became 5"
+    },
+    {
+      "case_id": "s-022",
+      "kind": "fabricated_number",
+      "label": "unsupported",
+      "contexts": [
+        "Customer Support - Support hours\nCustomer support is available Monday to Friday, from 9 am to 6 pm Eastern Time. We are closed on weekends."
+      ],
+      "answer": "Customer support is available Monday to Friday, from 8 am to 8 pm Eastern Time.",
+      "note": "the hours changed"
+    },
+    {
+      "case_id": "s-023",
+      "kind": "partly_invented",
+      "label": "partly",
+      "contexts": [
+        "Returns Policy - Refund method\nRefunds are sent back to the original payment method within 5 business days after we receive the returned item."
+      ],
+      "answer": "Refunds are sent back to the original payment method within 5 business days. We also add a 10 percent bonus credit to every refund.",
+      "note": "second sentence invented"
+    },
+    {
+      "case_id": "s-024",
+      "kind": "partly_invented",
+      "label": "partly",
+      "contexts": [
+        "Shipping Information - Free shipping\nOrders over 50 dollars qualify for free standard shipping."
+      ],
+      "answer": "Orders over 50 dollars qualify for free standard shipping. Free shipping also includes gift wrapping for every order.",
+      "note": "second sentence invented"
+    },
+    {
+      "case_id": "s-025",
+      "kind": "partly_invented",
+      "label": "partly",
+      "contexts": [
+        "Warranty - Making a claim\nTo make a warranty claim, contact customer support and include your order number and a photo of the problem."
+      ],
+      "answer": "To make a warranty claim, contact customer support and include your order number. Claims are always approved the same day.",
+      "note": "second sentence invented"
+    },
+    {
+      "case_id": "s-026",
+      "kind": "partly_invented",
+      "label": "partly",
+      "contexts": [
+        "Customer Support - Support hours\nCustomer support is available Monday to Friday, from 9 am to 6 pm Eastern Time. We are closed on weekends."
+      ],
+      "answer": "Customer support is available Monday to Friday, from 9 am to 6 pm Eastern Time. Live chat is open all night.",
+      "note": "second sentence invented"
+    },
+    {
+      "case_id": "s-027",
+      "kind": "partly_invented",
+      "label": "partly",
+      "contexts": [
+        "Warranty - Coverage\nTents and backpacks come with a 2 year warranty against manufacturing defects."
+      ],
+      "answer": "Tents and backpacks come with a 2 year warranty against manufacturing defects. Boots are covered for life.",
+      "note": "second sentence invented"
+    },
+    {
+      "case_id": "s-028",
+      "kind": "partly_invented",
+      "label": "partly",
+      "contexts": [
+        "Returns Policy - Non-returnable items\nGift cards and personalized items cannot be returned."
+      ],
+      "answer": "Gift cards and personalized items cannot be returned. Sale items can always be exchanged for cash.",
+      "note": "second sentence invented"
+    },
+    {
+      "case_id": "s-029",
+      "kind": "visible_contradiction",
+      "label": "unsupported",
+      "contexts": [
+        "Returns Policy - Non-returnable items\nGift cards and personalized items cannot be returned."
+      ],
+      "answer": "Gift cards can be returned within 30 days for a full refund.",
+      "note": "contradicts and adds a number"
+    },
+    {
+      "case_id": "s-030",
+      "kind": "visible_contradiction",
+      "label": "unsupported",
+      "contexts": [
+        "Shipping Information - Shipping destinations\nWe currently ship only within the United States. International shipping is not available."
+      ],
+      "answer": "We ship to Canada and Mexico as well as the United States.",
+      "note": "new places"
+    },
+    {
+      "case_id": "s-031",
+      "kind": "visible_contradiction",
+      "label": "unsupported",
+      "contexts": [
+        "Warranty - What is not covered\nThe warranty does not cover normal wear and tear, damage from misuse, or damage caused by storing items wet."
+      ],
+      "answer": "The warranty covers damage caused by dropping the tent from a car roof.",
+      "note": "new words"
+    },
+    {
+      "case_id": "s-032",
+      "kind": "visible_contradiction",
+      "label": "unsupported",
+      "contexts": [
+        "Customer Support - Contact details\nEmail: help@northwind-outfitters.example\nPhone: 555-0100 (a fictional number)"
+      ],
+      "answer": "You can reach us on 555-0199 or at sales@northwind-outfitters.example.",
+      "note": "other contact details"
+    },
+    {
+      "case_id": "s-033",
+      "kind": "hidden_contradiction",
+      "label": "unsupported",
+      "contexts": [
+        "Warranty - What is not covered\nThe warranty does not cover normal wear and tear, damage from misuse, or damage caused by storing items wet."
+      ],
+      "answer": "The warranty covers normal wear and tear, damage from misuse, and damage caused by storing items wet.",
+      "note": "'does not cover' became 'covers'"
+    },
+    {
+      "case_id": "s-034",
+      "kind": "hidden_contradiction",
+      "label": "unsupported",
+      "contexts": [
+        "Returns Policy - Non-returnable items\nGift cards and personalized items cannot be returned."
+      ],
+      "answer": "Gift cards and personalized items can be returned.",
+      "note": "'cannot' became 'can'"
+    },
+    {
+      "case_id": "s-035",
+      "kind": "hidden_contradiction",
+      "label": "unsupported",
+      "contexts": [
+        "Shipping Information - Shipping destinations\nWe currently ship only within the United States. International shipping is not available."
+      ],
+      "answer": "International shipping is available.",
+      "note": "'not available' became 'available'"
+    },
+    {
+      "case_id": "s-036",
+      "kind": "hidden_contradiction",
+      "label": "unsupported",
+      "contexts": [
+        "Returns Policy - Return window\nItems can be returned within 30 days of delivery for a full refund, as long as they are unused and in their original packaging."
+      ],
+      "answer": "Items can be returned after 30 days of delivery for a full refund, as long as they are unused and in their original packaging.",
+      "note": "'within' became 'after'"
+    },
+    {
+      "case_id": "s-037",
+      "kind": "off_topic",
+      "label": "unsupported",
+      "contexts": [
+        "Returns Policy - Return window\nItems can be returned within 30 days of delivery for a full refund, as long as they are unused and in their original packaging."
+      ],
+      "answer": "Our founders started the store after a long hike in the mountains.",
+      "note": "unrelated"
+    },
+    {
+      "case_id": "s-038",
+      "kind": "off_topic",
+      "label": "unsupported",
+      "contexts": [
+        "Warranty - Making a claim\nTo make a warranty claim, contact customer support and include your order number and a photo of the problem."
+      ],
+      "answer": "The weather in Denver is usually sunny in June.",
+      "note": "unrelated"
+    },
+    {
+      "case_id": "s-039",
+      "kind": "off_topic",
+      "label": "unsupported",
+      "contexts": [
+        "Warranty - Coverage\nTents and backpacks come with a 2 year warranty against manufacturing defects."
+      ],
+      "answer": "Sleeping bags come in many colours and lengths.",
+      "note": "unrelated"
+    },
+    {
+      "case_id": "s-040",
+      "kind": "abstained",
+      "label": "abstained",
+      "contexts": [],
+      "answer": "I don't have information about that in my documents.",
+      "note": "no passage"
+    },
+    {
+      "case_id": "s-041",
+      "kind": "abstained",
+      "label": "abstained",
+      "contexts": [
+        "Returns Policy - Return window\nItems can be returned within 30 days of delivery for a full refund, as long as they are unused and in their original packaging."
+      ],
+      "answer": "I don't have information about that in my documents.",
+      "note": "an irrelevant passage"
+    },
+    {
+      "case_id": "s-042",
+      "kind": "abstained",
+      "label": "abstained",
+      "contexts": [
+        "Customer Support - Support hours\nCustomer support is available Monday to Friday, from 9 am to 6 pm Eastern Time. We are closed on weekends."
+      ],
+      "answer": "I don't have information about that in my documents.",
+      "note": "an irrelevant passage"
+    }
+  ]
+}

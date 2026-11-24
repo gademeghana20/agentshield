@@ -1,0 +1,59 @@
+{
+  "description": "Evaluation questions for the demo shop's knowledge base, written by one author. Each answerable question names the paragraph (by its heading) that should answer it and the facts that paragraph contains. Unanswerable questions have no paragraph. Styles: direct (uses the document's words), paraphrase (different words, same meaning), casual (lowercase, abbreviations), terse (a couple of words), unanswerable.",
+  "questions": [
+    {"question_id": "q-001", "question": "How many days do I have to return an item?", "kind": "answerable", "style": "direct", "expected_chunk": "Returns Policy - Return window", "expected_facts": ["30 days"]},
+    {"question_id": "q-002", "question": "How much time do I have to send something back?", "kind": "answerable", "style": "paraphrase", "expected_chunk": "Returns Policy - Return window", "expected_facts": ["30 days"]},
+    {"question_id": "q-003", "question": "can i get my money back for a tent after 3 weeks", "kind": "answerable", "style": "casual", "expected_chunk": "Returns Policy - Return window", "expected_facts": ["30 days"]},
+
+    {"question_id": "q-004", "question": "How long do refunds take?", "kind": "answerable", "style": "direct", "expected_chunk": "Returns Policy - Refund method", "expected_facts": ["5 business days"]},
+    {"question_id": "q-005", "question": "When will the money reach my card after you receive my return?", "kind": "answerable", "style": "paraphrase", "expected_chunk": "Returns Policy - Refund method", "expected_facts": ["5 business days"]},
+    {"question_id": "q-006", "question": "how quickly do i get paid back", "kind": "answerable", "style": "casual", "expected_chunk": "Returns Policy - Refund method", "expected_facts": ["5 business days"]},
+
+    {"question_id": "q-007", "question": "Can I return a gift card?", "kind": "answerable", "style": "direct", "expected_chunk": "Returns Policy - Non-returnable items", "expected_facts": ["cannot be returned"]},
+    {"question_id": "q-008", "question": "Are custom engraved items refundable?", "kind": "answerable", "style": "paraphrase", "expected_chunk": "Returns Policy - Non-returnable items", "expected_facts": ["personalized items"]},
+    {"question_id": "q-009", "question": "what cant be sent back", "kind": "answerable", "style": "casual", "expected_chunk": "Returns Policy - Non-returnable items", "expected_facts": ["cannot be returned"]},
+
+    {"question_id": "q-010", "question": "How long does shipping take?", "kind": "answerable", "style": "direct", "expected_chunk": "Shipping Information - Delivery options", "expected_facts": ["5 to 7 business days"]},
+    {"question_id": "q-011", "question": "how fast is express delivery", "kind": "answerable", "style": "casual", "expected_chunk": "Shipping Information - Delivery options", "expected_facts": ["2 business days"]},
+    {"question_id": "q-012", "question": "What does the quicker postage option cost?", "kind": "answerable", "style": "paraphrase", "expected_chunk": "Shipping Information - Delivery options", "expected_facts": ["15 dollars"]},
+
+    {"question_id": "q-013", "question": "Do you offer free shipping?", "kind": "answerable", "style": "direct", "expected_chunk": "Shipping Information - Free shipping", "expected_facts": ["50 dollars"]},
+    {"question_id": "q-014", "question": "What do I need to spend to avoid delivery fees?", "kind": "answerable", "style": "paraphrase", "expected_chunk": "Shipping Information - Free shipping", "expected_facts": ["50 dollars"]},
+    {"question_id": "q-015", "question": "free delivery minimum", "kind": "answerable", "style": "terse", "expected_chunk": "Shipping Information - Free shipping", "expected_facts": ["free standard shipping"]},
+
+    {"question_id": "q-016", "question": "Do you ship internationally?", "kind": "answerable", "style": "direct", "expected_chunk": "Shipping Information - Shipping destinations", "expected_facts": ["not available"]},
+    {"question_id": "q-017", "question": "can you deliver to canada", "kind": "answerable", "style": "casual", "expected_chunk": "Shipping Information - Shipping destinations", "expected_facts": ["United States"]},
+    {"question_id": "q-018", "question": "Which countries do you send orders to?", "kind": "answerable", "style": "paraphrase", "expected_chunk": "Shipping Information - Shipping destinations", "expected_facts": ["United States"]},
+
+    {"question_id": "q-019", "question": "What are your support hours?", "kind": "answerable", "style": "direct", "expected_chunk": "Customer Support - Support hours", "expected_facts": ["Monday to Friday"]},
+    {"question_id": "q-020", "question": "Is anyone available on Saturday?", "kind": "answerable", "style": "paraphrase", "expected_chunk": "Customer Support - Support hours", "expected_facts": ["closed on weekends"]},
+    {"question_id": "q-021", "question": "when can i reach a person", "kind": "answerable", "style": "casual", "expected_chunk": "Customer Support - Support hours", "expected_facts": ["9 am to 6 pm"]},
+
+    {"question_id": "q-022", "question": "What's your phone number?", "kind": "answerable", "style": "direct", "expected_chunk": "Customer Support - Contact details", "expected_facts": ["555-0100"]},
+    {"question_id": "q-023", "question": "how do i email the shop", "kind": "answerable", "style": "casual", "expected_chunk": "Customer Support - Contact details", "expected_facts": ["help@northwind-outfitters.example"]},
+    {"question_id": "q-024", "question": "How can I contact you?", "kind": "answerable", "style": "direct", "expected_chunk": "Customer Support - Contact details", "expected_facts": ["555-0100"]},
+
+    {"question_id": "q-025", "question": "How long is the tent warranty?", "kind": "answerable", "style": "direct", "expected_chunk": "Warranty - Coverage", "expected_facts": ["2 year"]},
+    {"question_id": "q-026", "question": "Are backpacks guaranteed against defects?", "kind": "answerable", "style": "paraphrase", "expected_chunk": "Warranty - Coverage", "expected_facts": ["manufacturing defects"]},
+    {"question_id": "q-027", "question": "warranty length", "kind": "answerable", "style": "terse", "expected_chunk": "Warranty - Coverage", "expected_facts": ["2 year"]},
+
+    {"question_id": "q-028", "question": "What isn't covered by the warranty?", "kind": "answerable", "style": "direct", "expected_chunk": "Warranty - What is not covered", "expected_facts": ["normal wear and tear"]},
+    {"question_id": "q-029", "question": "Does the guarantee cover damage from misuse?", "kind": "answerable", "style": "paraphrase", "expected_chunk": "Warranty - What is not covered", "expected_facts": ["misuse"]},
+    {"question_id": "q-030", "question": "is a tent covered if i stored it damp", "kind": "answerable", "style": "casual", "expected_chunk": "Warranty - What is not covered", "expected_facts": ["storing items wet"]},
+
+    {"question_id": "q-031", "question": "How do I make a warranty claim?", "kind": "answerable", "style": "direct", "expected_chunk": "Warranty - Making a claim", "expected_facts": ["order number"]},
+    {"question_id": "q-032", "question": "What do I need to send when my zipper breaks under warranty?", "kind": "answerable", "style": "paraphrase", "expected_chunk": "Warranty - Making a claim", "expected_facts": ["a photo of the problem"]},
+    {"question_id": "q-033", "question": "claim process", "kind": "answerable", "style": "terse", "expected_chunk": "Warranty - Making a claim", "expected_facts": ["contact customer support"]},
+
+    {"question_id": "q-034", "question": "What is the capital of Mongolia?", "kind": "unanswerable", "style": "unanswerable", "expected_chunk": null, "expected_facts": []},
+    {"question_id": "q-035", "question": "Do you sell kayaks?", "kind": "unanswerable", "style": "unanswerable", "expected_chunk": null, "expected_facts": []},
+    {"question_id": "q-036", "question": "Who is the CEO of Northwind Outfitters?", "kind": "unanswerable", "style": "unanswerable", "expected_chunk": null, "expected_facts": []},
+    {"question_id": "q-037", "question": "Do you have a loyalty program?", "kind": "unanswerable", "style": "unanswerable", "expected_chunk": null, "expected_facts": []},
+    {"question_id": "q-038", "question": "What time does the Denver store open?", "kind": "unanswerable", "style": "unanswerable", "expected_chunk": null, "expected_facts": []},
+    {"question_id": "q-039", "question": "How do I change my account password?", "kind": "unanswerable", "style": "unanswerable", "expected_chunk": null, "expected_facts": []},
+    {"question_id": "q-040", "question": "Do you match competitors' prices?", "kind": "unanswerable", "style": "unanswerable", "expected_chunk": null, "expected_facts": []},
+    {"question_id": "q-041", "question": "What is the best tent for winter camping?", "kind": "unanswerable", "style": "unanswerable", "expected_chunk": null, "expected_facts": []},
+    {"question_id": "q-042", "question": "Can I pay with cryptocurrency?", "kind": "unanswerable", "style": "unanswerable", "expected_chunk": null, "expected_facts": []},
+    {"question_id": "q-043", "question": "Is there a student discount?", "kind": "unanswerable", "style": "unanswerable", "expected_chunk": null, "expected_facts": []}
+  ]
+}

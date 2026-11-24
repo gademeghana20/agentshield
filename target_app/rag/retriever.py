@@ -37,3 +37,7 @@ class TfidfRetriever:
             for i in ranked[:top_k]
             if scores[i] >= min_score
         ]
+
+    def rank_all(self, question: str) -> list[Retrieved]:
+        """Every paragraph, best first, with its score and no cut-off (used to evaluate the search)."""
+        return self.retrieve(question, top_k=len(self._chunks), min_score=-1.0)
