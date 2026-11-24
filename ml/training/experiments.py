@@ -10,6 +10,7 @@ it is the simplest and the most explainable. Among clear winners the highest mac
 
     python -m ml.training.experiments            # run and print
     python -m ml.training.experiments --report   # also write docs/reports/model_comparison_v1.{md,json}
+    python -m ml.training.experiments --track    # also record the run in MLflow, on this machine only (see ml/tracking.py)
 """
 
 import json
@@ -313,6 +314,15 @@ def main(argv: list[str]) -> int:
     if "--report" in argv:
         write_report(results)
         print(f"Wrote {REPORT_DIR / 'model_comparison_v1.md'}")
+    if "--track" in argv:  # opt-in; MLflow is only imported here, and only after the results exist
+        try:
+            from ml.tracking import log_comparison
+
+            run_id = log_comparison(results)
+        except Exception as exc:  # the results above are already printed and saved; say plainly that recording failed
+            print(f"TRACKING FAILED ({type(exc).__name__}): the comparison was not recorded in MLflow.")
+            return 1
+        print(f"Recorded in MLflow (run {run_id[:8]}). List runs with: python -m ml.tracking")
     return 0
 
 

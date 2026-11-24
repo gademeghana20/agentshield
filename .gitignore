@@ -17,6 +17,7 @@ dist/
 
 # Data, models, tracking
 mlruns/
+.mlflow/
 mlartifacts/
 *.db
 *.sqlite3
