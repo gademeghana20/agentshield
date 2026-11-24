@@ -11,12 +11,12 @@ one of four attack types.
 
 Early development. Phases 1, 2 and 3 are done (security testing engine, then the machine-learning
 prompt classifier with its dashboard page). Phase 4 (GenAI evaluation) is done, and Phase 5 (risk scoring, advice, history, scan report) is
-done. MLOps (Phase 6) has started: experiment tracking works, the rest is not built.
+done. MLOps (Phase 6) has started: experiment tracking and the model registry work, the rest is not built.
 
 | Done | Not started |
 |---|---|
 | FastAPI backend with `/health` (reports database status) | Sentence embeddings, LLM-as-a-judge, adversarial test generation, Presidio, RAGAS (Phase 4) |
-| Streamlit dashboard: API check, Security Scans, ML Models and Risk and History pages | Model registry, regression checks and monitoring (rest of Phase 6) |
+| Streamlit dashboard: API check, Security Scans, ML Models and Risk and History pages | Regression checks and monitoring (rest of Phase 6) |
 | Demo RAG assistant (fictional shop, synthetic documents, TF-IDF retrieval) | Optional integrations (Phase 7) |
 | 21 hand-written security test cases in 5 categories | Docker and CI/CD, deployment, final docs (Phase 8) |
 | Rule-based checker: pass, fail, error, review | |
@@ -38,6 +38,7 @@ done. MLOps (Phase 6) has started: experiment tracking works, the rest is not bu
 | Risk and History dashboard page: the latest scan's headline risk, a chart and table of risk over time, and a before/after comparison of any two scans | |
 | Scan report: `GET /scans/{id}/report` and a download button on the Security Scans page give a Markdown report (headline, what it cannot tell you, what to fix first, other signals, every test by risk, the formula) that leaves out prompts and answers | |
 | Experiment tracking (MLflow, local only): `python -m ml.training.experiments --track` records a model comparison (data fingerprint, settings, library versions, git commit, every candidate's scores with intervals); `python -m ml.tracking` lists the runs | |
+| Model registry (MLflow, local only): `python -m ml.registry --register` records the classifier as a numbered version (model-file hash, data fingerprint, versions, git commit, copied files, link to the comparison that chose it); `python -m ml.registry` checks that the model folder is still the registered current version | |
 
 ## Prompt classifier: what the numbers say
 
@@ -75,6 +76,7 @@ baseline is in `docs/reports/`.
 - The Risk and History page was tested with Streamlit's test harness (against fake data, and once against the real API in-process); the chart itself has not been looked at in a real browser. It plots one series, the worst risk of each scan, on one axis, with the same numbers in a table beside it.
 - The scan report is meant to be shared, so it omits the prompts sent and the answers received (an answer can quote what leaked), and escapes every typed or target-supplied value (such as the application name) so it cannot add formatting or break the layout. It carries the same limits as the dashboard: one run, a simulated judge is marked as such and never counted, the advice is unreviewed. It has only been read as Markdown text, not opened in a particular viewer, and is not a PDF.
 - MLflow records what happened; it does not by itself make a result reproducible (the fixed seeds and pinned library versions do, and they are recorded so a difference can be explained). MLflow 3.18 reports usage to the MLflow project by default; the tracking code switches that off before MLflow is imported, stores everything in a local SQLite file under `.mlflow/` (git-ignored), has no setting for a remote server, and replaces the user-name and script-path tags MLflow would otherwise fill in. Anything else that imports MLflow directly, instead of through `ml/tracking.py`, would not get those protections.
+- The model registry is an independent record, not a lock. The loader already refuses a model file that disagrees with its own manifest; the registry additionally notices a model that was swapped TOGETHER with its manifest. But it lives on this machine in `.mlflow/`, so anyone who can edit the model folder can also edit the registry. It does not decide whether a new model is better (that is the regression check, not built yet), and the API does not consult it: `python -m ml.registry` must be run to check. Registering copies files and recorded numbers; it never loads or evaluates the model and never touches the locked test set.
 - The real Anthropic provider has only been tested against fake servers, never the live service. The offline stand-in's text is
   written by a script and says so; it tells us nothing about how good an AI judge would be.
 

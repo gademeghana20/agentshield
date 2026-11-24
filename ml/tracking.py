@@ -40,12 +40,13 @@ def load_mlflow():
     """Import MLflow with its usage reporting switched off first. Always use this instead of `import mlflow`."""
     os.environ["MLFLOW_DISABLE_TELEMETRY"] = "true"  # assigned, not defaulted: an environment that says 'false' is overridden
     os.environ["DO_NOT_TRACK"] = "true"
+    os.environ["MLFLOW_DISABLE_AGENT_HINT"] = "1"  # MLflow prints hints aimed at AI coding assistants; they are noise in our command output
     import mlflow
 
     return mlflow
 
 
-def _client(directory: Path):
+def open_store(directory: Path):
     mlflow = load_mlflow()
     directory.mkdir(parents=True, exist_ok=True)
     uri = f"sqlite:///{(directory / 'mlflow.db').as_posix()}"
@@ -53,12 +54,12 @@ def _client(directory: Path):
     return mlflow.MlflowClient(tracking_uri=uri, registry_uri=uri), directory / "artifacts"
 
 
-def _experiment_id(client, artifacts: Path) -> str:
-    existing = client.get_experiment_by_name(EXPERIMENT)
+def experiment_id(client, artifacts: Path, name: str = EXPERIMENT) -> str:
+    existing = client.get_experiment_by_name(name)
     if existing is not None:
         return existing.experiment_id
     artifacts.mkdir(parents=True, exist_ok=True)
-    return client.create_experiment(EXPERIMENT, artifact_location=artifacts.as_uri())
+    return client.create_experiment(name, artifact_location=artifacts.as_uri())
 
 
 def git_state() -> dict[str, str]:
@@ -103,12 +104,12 @@ def candidate_metrics(entry: dict) -> dict[str, float]:
 def log_comparison(results: dict, directory: Path | None = None) -> str:
     """Record a finished model comparison (the dict `run_experiments` returns). Returns the parent run's id."""
     directory = directory or DEFAULT_DIR
-    client, artifacts = _client(directory)
-    experiment_id = _experiment_id(client, artifacts)
+    client, artifacts = open_store(directory)
+    exp_id = experiment_id(client, artifacts)
     meta = results["meta"]
     chosen = results["selection"]["chosen"]
 
-    parent = client.create_run(experiment_id, run_name=f"comparison-{meta['dataset_sha256'][:8]}",
+    parent = client.create_run(exp_id, run_name=f"comparison-{meta['dataset_sha256'][:8]}",
                                tags=_safe_tags({"kind": "model_comparison", "chosen_model": chosen}))
     try:
         for key, value in {**meta, **git_state(), "python": platform.python_version()}.items():
@@ -119,7 +120,7 @@ def log_comparison(results: dict, directory: Path | None = None) -> str:
         client.log_text(parent.info.run_id, json.dumps(results, indent=2), "model_comparison.json")
 
         for name, entry in results["comparison"].items():
-            child = client.create_run(experiment_id, run_name=name, tags=_safe_tags({
+            child = client.create_run(exp_id, run_name=name, tags=_safe_tags({
                 "kind": "candidate", "mlflow.parentRunId": parent.info.run_id, "verdict": entry["verdict"], "chosen": str(name == chosen)}))
             client.log_param(child.info.run_id, "candidate", name)
             client.log_param(child.info.run_id, "description", entry["description"][:500])
@@ -139,7 +140,7 @@ def list_comparisons(directory: Path | None = None, limit: int = 10) -> list[dic
     directory = directory or DEFAULT_DIR
     if not (directory / "mlflow.db").exists():
         return []
-    client, _ = _client(directory)
+    client, _ = open_store(directory)
     experiment = client.get_experiment_by_name(EXPERIMENT)
     if experiment is None:
         return []

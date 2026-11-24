@@ -39,7 +39,7 @@ def fake_results(chosen="baseline_lr_word"):
 
 
 def read_back(directory):
-    client, _ = tracking._client(directory)
+    client, _ = tracking.open_store(directory)
     experiment = client.get_experiment_by_name(tracking.EXPERIMENT)
     return client, client.search_runs([experiment.experiment_id], max_results=100)
 
@@ -140,7 +140,7 @@ def test_the_store_is_a_local_file_and_the_function_has_no_address_parameter(tmp
 
     assert list(inspect.signature(tracking.log_comparison).parameters) == ["results", "directory"]
     assert tracking.DEFAULT_DIR == ROOT / ".mlflow"
-    client, _ = tracking._client(tmp_path / "store")
+    client, _ = tracking.open_store(tmp_path / "store")
     assert client.tracking_uri.startswith("sqlite:///")
 
 
