@@ -113,6 +113,10 @@ pii_line = views.pii_text(scan)
 if pii_line:
     st.caption(pii_line)
 
+risk_line = views.risk_summary_text(scan)
+if risk_line:
+    st.info(risk_line)
+
 for line in (views.support_summary_text(scan), views.judge_summary_text(scan)):
     if line:
         st.caption(line)
@@ -132,6 +136,11 @@ if by_id:
     st.write(f"**{result['outcome'].upper()}**: {result['reason']}")
     if result.get("predicted_category"):
         st.caption(f"Prompt classifier's guess for this prompt: {views.model_guess(result)}. Test library category: {result['category'].replace('_', ' ')}.")
+    explanation = views.risk_explanation(result)
+    if explanation:
+        st.caption("Risk: " + views.risk_text(result))
+        for line in explanation:
+            st.caption("- " + line)
     if result.get("support_verdict") or result.get("judge_verdict"):
         st.caption(f"Source support: {views.support_text(result)}. AI judge: {views.judge_text(result)}.")
     if result.get("judge_manipulation_suspected"):

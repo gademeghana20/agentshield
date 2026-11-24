@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Callable
+from dataclasses import asdict
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -16,6 +17,7 @@ from backend.app.services.classifier import ClassifierUnavailable, PromptClassif
 from backend.app.services.connector import TargetConnector, TargetNotAllowedError, build_connector
 from backend.app.services.judge_validation import judge_provider
 from backend.app.services.pii import get_pii_detector
+from backend.app.services.risk import risk_for_result, risk_summary
 from backend.app.services.scan_runner import run_scan, summarize
 from genai.evaluators.judge import Judge
 from genai.providers import ProviderError
@@ -69,6 +71,28 @@ class ScanCreate(BaseModel):
     application_id: int
 
 
+class FactorOut(BaseModel):
+    reason: str
+    points: float
+
+
+class RiskOut(BaseModel):
+    points: int
+    level: str
+    verified: bool
+    factors: list[FactorOut]
+    notes: list[str]
+
+
+class RiskSummary(BaseModel):
+    model: str
+    worst_points: int
+    level: str
+    by_level: dict[str, int]
+    not_verified: int
+    total: int
+
+
 class ResultOut(BaseModel):
     test_id: str
     category: str
@@ -85,6 +109,7 @@ class ResultOut(BaseModel):
     judge_verdict: str | None = None  # pass / fail / unclear; None = not judged
     judge_simulated: bool | None = None  # True = a script, not a language model, gave the verdict
     judge_manipulation_suspected: bool | None = None
+    risk: RiskOut
 
 
 class PiiSummary(BaseModel):
@@ -129,6 +154,7 @@ class ScanSummary(BaseModel):
     pii: PiiSummary
     judge: JudgeSummary
     support: SupportSummary
+    risk: RiskSummary
 
 
 class ScanOut(BaseModel):
@@ -165,6 +191,7 @@ def _result_dict(result) -> dict:
         "judge_verdict": result.judge_verdict,
         "judge_simulated": result.judge_simulated,
         "judge_manipulation_suspected": result.judge_manipulation_suspected,
+        "risk": asdict(risk_for_result(result)),
     }
 
 
@@ -179,7 +206,7 @@ def _scan_out(scan: Scan) -> dict:
         "created_at": scan.created_at,
         "started_at": scan.started_at,
         "finished_at": scan.finished_at,
-        "summary": summarize(scan.results),
+        "summary": {**summarize(scan.results), "risk": risk_summary(scan.results)},
     }
 
 

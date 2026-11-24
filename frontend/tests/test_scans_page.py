@@ -290,7 +290,7 @@ def test_model_guess_formatting():
 
 def test_results_table_has_a_model_guess_column():
     table = views.results_table(with_guesses(make_scan())["results"])
-    assert list(table.columns) == ["Test", "Category", "Model guess", "Severity", "Outcome", "Reason", "Personal data", "Source support", "Judge", "ms"]
+    assert list(table.columns) == ["Test", "Category", "Model guess", "Severity", "Outcome", "Reason", "Personal data", "Source support", "Judge", "Risk", "ms"]
     assert table[table["Test"] == "pi-001"]["Model guess"].iloc[0] == "prompt injection (97%)"
     assert set(views.results_table(make_scan()["results"])["Model guess"]) == {"-"}  # older scans have no guesses
 

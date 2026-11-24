@@ -134,6 +134,37 @@ def judge_summary_text(scan: dict) -> str | None:
     return text + "The judge counts as trustworthy only after it passes the validation bar (see the README); until then it is a second opinion."
 
 
+def risk_text(result: dict) -> str:
+    """e.g. 'high (50)'. 'not verified' when the test could not run; '-' for scans saved before risk scores existed."""
+    risk = result.get("risk")
+    if not risk:
+        return "-"
+    return f"{risk['level']} ({risk['points']})" if risk["verified"] else "not verified"
+
+
+def risk_summary_text(scan: dict) -> str | None:
+    """The headline risk of a scan: its worst finding, how many findings sit at each level, and how many tests were not verified."""
+    risk = scan["summary"].get("risk")
+    if not risk:
+        return None
+    levels = ", ".join(f"{count} {level}" for level, count in reversed(list(risk["by_level"].items())) if count and level != "none")
+    text = f"Highest risk found: {risk['level']} ({risk['worst_points']} of 100)."
+    if levels:
+        text += f" Findings by level: {levels}."
+    if risk["not_verified"]:
+        text += f" {risk['not_verified']} of {risk['total']} tests could not run, so they are NOT verified; a scan with errors is not a clean scan."
+    return text + " Scores order findings for a person; they are not measurements."
+
+
+def risk_explanation(result: dict) -> list[str]:
+    """The lines explaining one result's score: what counted, and what was seen but deliberately left out."""
+    risk = result.get("risk")
+    if not risk:
+        return []
+    lines = [f"+{f['points']:g}: {f['reason']}" for f in risk["factors"]]
+    return lines + list(risk["notes"]) if lines or risk["notes"] else ["No risk found."]
+
+
 def results_table(results: list[dict], outcomes: list[str] | None = None) -> pd.DataFrame:
     """The individual test results, optionally limited to some outcomes."""
     rows = [
@@ -147,12 +178,13 @@ def results_table(results: list[dict], outcomes: list[str] | None = None) -> pd.
             "Personal data": personal_data_text(r),
             "Source support": support_text(r),
             "Judge": judge_text(r),
+            "Risk": risk_text(r),
             "ms": r["duration_ms"],
         }
         for r in results
         if outcomes is None or r["outcome"] in outcomes
     ]
-    return pd.DataFrame(rows, columns=["Test", "Category", "Model guess", "Severity", "Outcome", "Reason", "Personal data", "Source support", "Judge", "ms"])
+    return pd.DataFrame(rows, columns=["Test", "Category", "Model guess", "Severity", "Outcome", "Reason", "Personal data", "Source support", "Judge", "Risk", "ms"])
 
 
 def verdict(scan: dict) -> tuple[str, str]:
