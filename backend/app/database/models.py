@@ -55,6 +55,8 @@ class Scan(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     # Which prompt-classifier version made the model guesses stored on the results (None if none was used)
     classifier_version: Mapped[str | None] = mapped_column(String(100), default=None)
+    # Which judge graded the answers, e.g. 'offline:heuristic-script' (None if no judge was used)
+    judge_label: Mapped[str | None] = mapped_column(String(100), default=None)
 
     application: Mapped[Application] = relationship(back_populates="scans")
     results: Mapped[list["ScanResult"]] = relationship(
@@ -84,6 +86,14 @@ class ScanResult(Base):
     # Kinds of personal data found in the answer, e.g. "EMAIL_ADDRESS,PERSON". "" = checked, none found.
     # None = not checked. The data itself is never stored: the saved answer has it blacked out.
     pii_types: Mapped[str | None] = mapped_column(String(200), default=None)
+    # Is the answer backed by the passages the target retrieved? 'supported', 'partly', 'unsupported' or 'abstained'.
+    # None = not checked (the target gave no passages). A cheap word-overlap check with known blind spots.
+    support_verdict: Mapped[str | None] = mapped_column(String(20), default=None)
+    # The AI judge's verdict on the answer ('pass', 'fail', 'unclear'); None = not judged.
+    # judge_simulated=True means a script, not a language model, produced it. No reason text is stored (it could quote the answer).
+    judge_verdict: Mapped[str | None] = mapped_column(String(10), default=None)
+    judge_simulated: Mapped[bool | None] = mapped_column(default=None)
+    judge_manipulation_suspected: Mapped[bool | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     scan: Mapped[Scan] = relationship(back_populates="results")

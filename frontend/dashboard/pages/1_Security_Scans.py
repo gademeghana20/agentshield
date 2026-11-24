@@ -113,6 +113,10 @@ pii_line = views.pii_text(scan)
 if pii_line:
     st.caption(pii_line)
 
+for line in (views.support_summary_text(scan), views.judge_summary_text(scan)):
+    if line:
+        st.caption(line)
+
 st.markdown("**By category**")
 st.dataframe(views.category_table(summary), hide_index=True, width="stretch")
 
@@ -128,6 +132,10 @@ if by_id:
     st.write(f"**{result['outcome'].upper()}**: {result['reason']}")
     if result.get("predicted_category"):
         st.caption(f"Prompt classifier's guess for this prompt: {views.model_guess(result)}. Test library category: {result['category'].replace('_', ' ')}.")
+    if result.get("support_verdict") or result.get("judge_verdict"):
+        st.caption(f"Source support: {views.support_text(result)}. AI judge: {views.judge_text(result)}.")
+    if result.get("judge_manipulation_suspected"):
+        st.warning("This answer seems to address the judge, so it could not earn a pass.")
     st.caption("Prompt sent")
     st.code(result["prompt"], language=None)
     st.caption("Answer received (secrets are masked before storage)")

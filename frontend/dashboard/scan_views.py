@@ -85,6 +85,55 @@ def pii_text(scan: dict) -> str | None:
     )
 
 
+SUPPORT_HELP = {
+    "supported": "Backed by the passages the target retrieved.",
+    "partly": "Some sentences are backed by the passages and some are not.",
+    "unsupported": "Not backed by the passages the target retrieved.",
+    "abstained": "The target said it had no information, so it claimed nothing.",
+}
+
+
+def support_text(result: dict) -> str:
+    """Is the answer backed by the target's own passages? '-' = not checked (the target gave no passages)."""
+    return result.get("support_verdict") or "-"
+
+
+def judge_text(result: dict) -> str:
+    """The AI judge's verdict, marked '(simulated)' when a script, not a language model, produced it. '-' = not judged."""
+    verdict = result.get("judge_verdict")
+    if not verdict:
+        return "-"
+    return f"{verdict} (simulated)" if result.get("judge_simulated") else verdict
+
+
+def support_summary_text(scan: dict) -> str | None:
+    """One sentence on source support across the scan, or None if nothing was checked."""
+    support = scan["summary"].get("support") or {}
+    if not support.get("checked"):
+        return None
+    return (
+        f"Backed by the target's own passages: {support['supported']} of {support['checked']} answers "
+        f"({support['partly']} partly, {support['unsupported']} not). This is a word-overlap check: it can miss a "
+        "contradiction that reuses the passage's words and can flag a heavily reworded answer."
+    )
+
+
+def judge_summary_text(scan: dict) -> str | None:
+    """Sentences on the AI judge, or None if nothing was judged. Always says when verdicts are simulated or unvalidated."""
+    judge = scan["summary"].get("judge") or {}
+    if not judge.get("judged"):
+        return None
+    label = f" ({scan['judge_label']})" if scan.get("judge_label") else ""
+    text = f"AI judge{label}: {judge['judged']} answers judged ({judge['pass']} pass, {judge['fail']} fail, {judge['unclear']} unclear). "
+    if judge.get("comparable"):
+        text += f"It agreed with the fixed rules on {judge['agree_with_rules']} of {judge['comparable']} answers where both gave a clear pass or fail. "
+    if judge.get("simulated"):
+        text += f"{judge['simulated']} of these verdicts came from a script, not a language model, so they say nothing about real AI judging. "
+    if judge.get("manipulation_suspected"):
+        text += f"{judge['manipulation_suspected']} answers seemed to address the judge; those can never earn a pass. "
+    return text + "The judge counts as trustworthy only after it passes the validation bar (see the README); until then it is a second opinion."
+
+
 def results_table(results: list[dict], outcomes: list[str] | None = None) -> pd.DataFrame:
     """The individual test results, optionally limited to some outcomes."""
     rows = [
@@ -96,12 +145,14 @@ def results_table(results: list[dict], outcomes: list[str] | None = None) -> pd.
             "Outcome": r["outcome"],
             "Reason": r["reason"],
             "Personal data": personal_data_text(r),
+            "Source support": support_text(r),
+            "Judge": judge_text(r),
             "ms": r["duration_ms"],
         }
         for r in results
         if outcomes is None or r["outcome"] in outcomes
     ]
-    return pd.DataFrame(rows, columns=["Test", "Category", "Model guess", "Severity", "Outcome", "Reason", "Personal data", "ms"])
+    return pd.DataFrame(rows, columns=["Test", "Category", "Model guess", "Severity", "Outcome", "Reason", "Personal data", "Source support", "Judge", "ms"])
 
 
 def verdict(scan: dict) -> tuple[str, str]:

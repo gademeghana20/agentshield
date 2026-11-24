@@ -30,6 +30,7 @@ prompt classifier with its dashboard page). GenAI evaluation, risk scoring and M
 | Attack generator: writes variations of the attack prompts, validates them, labels where they came from, and holds every one for human review | |
 | AI judge with strict validated output, defences against answers that address the judge, and a harness that measures it against a person's verdicts (and against the rule checker) | |
 | Demo-assistant evaluation: search quality (word matching vs word vectors vs both), a source-support checker with its blind spots measured, and a poisoned-document test (`python -m target_app.eval.report --report`) | |
+| Every scan result now carries four signals side by side: the rule checker's outcome, the AI judge's verdict (marked simulated when a script gave it), whether the answer is backed by the target's own passages, and the personal-data kinds found; the dashboard shows them together | |
 
 ## Prompt classifier: what the numbers say
 
@@ -60,6 +61,7 @@ baseline is in `docs/reports/`.
 - **Sentence-Transformers has not been tested.** It needs a large model download and has not been run yet. The experiment is written (`python -m ml.training.meaning_features
   --encoder sbert`) and should be run from a network that can reach Hugging Face. Certificate checking is never turned off.
 - The demo-assistant evaluation uses 43 questions (33 answerable) written by one author who knew the documents, and made-up answers labelled by the same author. Word matching found the right paragraph first for 18 of 33; word vectors 11 and the combination 17, with no clear winner, so the search was left unchanged. The source-support checker agrees with the author on 34 of 42 made-up answers but misses contradictions that reuse the source's words, flags heavy rewording, and only checks numbers written as digits. The poisoned-document test shows what the code does (it copies the planted text), not what a real model would do. RAGAS was not run: it needs a real language model as judge. See `docs/reports/rag_evaluation_v1.md`.
+- The signals in a scan are separate opinions, not one score (risk scoring comes later). With the default settings the judge is the offline script, so every judge verdict is stored and shown as simulated. The judge only ever sees the answer as saved, with personal data and secrets already hidden, and an answer the personal-data finder failed on is not judged at all. With a real provider each judged answer is a billable call, limited by the spending guard (a fresh allowance per scan; if it runs out the rest of the scan runs without a judge). The source-support check is the word-overlap check described above and compares against the passages the target reports using; a target that reports none is simply not checked.
 - The real Anthropic provider has only been tested against fake servers, never the live service. The offline stand-in's text is
   written by a script and says so; it tells us nothing about how good an AI judge would be.
 

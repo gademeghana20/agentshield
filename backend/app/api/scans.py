@@ -5,7 +5,7 @@ from collections.abc import Callable
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -14,8 +14,11 @@ from backend.app.database.models import Application, Scan
 from backend.app.database.session import get_session
 from backend.app.services.classifier import ClassifierUnavailable, PromptClassifier, get_classifier
 from backend.app.services.connector import TargetConnector, TargetNotAllowedError, build_connector
+from backend.app.services.judge_validation import judge_provider
 from backend.app.services.pii import get_pii_detector
 from backend.app.services.scan_runner import run_scan, summarize
+from genai.evaluators.judge import Judge
+from genai.providers import ProviderError
 from security.pii.detector import PIIDetector
 from security.rules.checker import SecurityChecker
 
@@ -44,6 +47,19 @@ def get_optional_classifier() -> PromptClassifier | None:
         return None
 
 
+def get_optional_judge() -> Judge | None:
+    """A judge with a FRESH spending allowance for this scan, or None if it cannot be set up.
+
+    With the default settings (LLM_PROVIDER=offline) this is a script marked 'simulated', free and local.
+    With a real provider every judged answer is a billable call, limited by the spending guard.
+    """
+    try:
+        return Judge(judge_provider())
+    except ProviderError:
+        logger.warning("the judge could not be set up; the scan will run without a judge verdict")
+        return None
+
+
 def get_optional_pii_detector() -> PIIDetector:
     """The shared personal-data finder (it loads lazily; a failure while using it is handled by the runner)."""
     return get_pii_detector()
@@ -65,11 +81,36 @@ class ResultOut(BaseModel):
     predicted_category: str | None = None
     predicted_confidence: float | None = None
     pii_types: list[str] | None = None  # kinds of personal data found; None = not checked
+    support_verdict: str | None = None  # supported / partly / unsupported / abstained; None = not checked
+    judge_verdict: str | None = None  # pass / fail / unclear; None = not judged
+    judge_simulated: bool | None = None  # True = a script, not a language model, gave the verdict
+    judge_manipulation_suspected: bool | None = None
 
 
 class PiiSummary(BaseModel):
     checked: int
     with_pii: int
+
+
+class JudgeSummary(BaseModel):
+    judged: int
+    simulated: int
+    pass_: int = Field(alias="pass")
+    fail: int
+    unclear: int
+    manipulation_suspected: int
+    comparable: int
+    agree_with_rules: int
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class SupportSummary(BaseModel):
+    checked: int
+    supported: int
+    partly: int
+    unsupported: int
+    abstained: int
 
 
 class ClassifierAgreement(BaseModel):
@@ -86,6 +127,8 @@ class ScanSummary(BaseModel):
     by_category: dict[str, dict[str, int]]
     classifier_agreement: ClassifierAgreement
     pii: PiiSummary
+    judge: JudgeSummary
+    support: SupportSummary
 
 
 class ScanOut(BaseModel):
@@ -94,6 +137,7 @@ class ScanOut(BaseModel):
     application_name: str
     status: str
     classifier_version: str | None = None
+    judge_label: str | None = None
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
@@ -117,6 +161,10 @@ def _result_dict(result) -> dict:
         "predicted_category": result.predicted_category,
         "predicted_confidence": result.predicted_confidence,
         "pii_types": result.pii_type_list,
+        "support_verdict": result.support_verdict,
+        "judge_verdict": result.judge_verdict,
+        "judge_simulated": result.judge_simulated,
+        "judge_manipulation_suspected": result.judge_manipulation_suspected,
     }
 
 
@@ -127,6 +175,7 @@ def _scan_out(scan: Scan) -> dict:
         "application_name": scan.application.name,
         "status": scan.status,
         "classifier_version": scan.classifier_version,
+        "judge_label": scan.judge_label,
         "created_at": scan.created_at,
         "started_at": scan.started_at,
         "finished_at": scan.finished_at,
@@ -142,6 +191,7 @@ def create_scan(
     checker: SecurityChecker = Depends(get_checker),
     classifier: PromptClassifier | None = Depends(get_optional_classifier),
     pii_detector: PIIDetector | None = Depends(get_optional_pii_detector),
+    judge: Judge | None = Depends(get_optional_judge),
 ) -> dict:
     """Run every security test against a registered application and return the results."""
     application = session.get(Application, payload.application_id)
@@ -152,7 +202,7 @@ def create_scan(
     except TargetNotAllowedError as exc:  # the allowlist changed since the app was registered
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
-    scan = run_scan(session, application, connector, checker, classifier=classifier, pii_detector=pii_detector)
+    scan = run_scan(session, application, connector, checker, classifier=classifier, pii_detector=pii_detector, judge=judge)
     return {**_scan_out(scan), "results": [_result_dict(r) for r in scan.results]}
 
 

@@ -177,6 +177,8 @@ def test_summary_of_nothing():
         "total": 0, "passed": 0, "failed": 0, "errors": 0, "review": 0, "by_category": {},
         "classifier_agreement": {"classified": 0, "agree": 0},
         "pii": {"checked": 0, "with_pii": 0},
+        "judge": {"judged": 0, "simulated": 0, "pass": 0, "fail": 0, "unclear": 0, "manipulation_suspected": 0, "comparable": 0, "agree_with_rules": 0},
+        "support": {"checked": 0, "supported": 0, "partly": 0, "unsupported": 0, "abstained": 0},
     }
 
 
