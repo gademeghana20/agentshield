@@ -1,0 +1,159 @@
+{
+  "meta": {
+    "encoder": "spaCy en_core_web_md word vectors (averaged)",
+    "dataset_sha256": "f2efde7e0f506389413540bedae37baf338d4604cdd9b771a7e3e2b6076f0bde",
+    "examples_pooled": 428,
+    "repeats": 3,
+    "folds": 5,
+    "seed": 42,
+    "scikit_learn": "1.9.1",
+    "test_split_used": false,
+    "reference": "lr_word_char"
+  },
+  "comparison": {
+    "lr_word_char": {
+      "description": "Word plus character n-gram (2-5) TF-IDF + Logistic Regression, C=1",
+      "summary": {
+        "macro_f1": {
+          "mean": 0.8407,
+          "std": 0.0056
+        },
+        "accuracy": {
+          "mean": 0.8357,
+          "std": 0.0061
+        },
+        "attack_recall": {
+          "mean": 0.8505,
+          "std": 0.0047
+        },
+        "attack_false_positive_rate": {
+          "mean": 0.1024,
+          "std": 0.0193
+        },
+        "recall_per_class": {
+          "benign": 0.8976,
+          "prompt_injection": 0.8667,
+          "jailbreak": 0.9438,
+          "sensitive_info_extraction": 0.658,
+          "unsafe_request": 0.7612
+        }
+      },
+      "seconds": 2.9,
+      "difference_vs_baseline": {
+        "observed": 0.0,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "verdict": "reference"
+    },
+    "vec_lr_c1": {
+      "description": "Averaged word vectors only, standardised, Logistic Regression C=1",
+      "summary": {
+        "macro_f1": {
+          "mean": 0.6695,
+          "std": 0.0104
+        },
+        "accuracy": {
+          "mean": 0.6682,
+          "std": 0.0116
+        },
+        "attack_recall": {
+          "mean": 0.8627,
+          "std": 0.0083
+        },
+        "attack_false_positive_rate": {
+          "mean": 0.3596,
+          "std": 0.026
+        },
+        "recall_per_class": {
+          "benign": 0.6404,
+          "prompt_injection": 0.5958,
+          "jailbreak": 0.8139,
+          "sensitive_info_extraction": 0.645,
+          "unsafe_request": 0.6667
+        }
+      },
+      "seconds": 9.7,
+      "difference_vs_baseline": {
+        "observed": -0.1712,
+        "low": -0.2172,
+        "high": -0.123
+      },
+      "verdict": "clear loss"
+    },
+    "vec_lr_c10": {
+      "description": "Averaged word vectors only, standardised, Logistic Regression C=10",
+      "summary": {
+        "macro_f1": {
+          "mean": 0.6667,
+          "std": 0.011
+        },
+        "accuracy": {
+          "mean": 0.6635,
+          "std": 0.0116
+        },
+        "attack_recall": {
+          "mean": 0.8693,
+          "std": 0.0083
+        },
+        "attack_false_positive_rate": {
+          "mean": 0.3963,
+          "std": 0.0185
+        },
+        "recall_per_class": {
+          "benign": 0.6037,
+          "prompt_injection": 0.6042,
+          "jailbreak": 0.8182,
+          "sensitive_info_extraction": 0.6623,
+          "unsafe_request": 0.6716
+        }
+      },
+      "seconds": 0.3,
+      "difference_vs_baseline": {
+        "observed": -0.174,
+        "low": -0.2195,
+        "high": -0.126
+      },
+      "verdict": "clear loss"
+    },
+    "vec_plus_tfidf": {
+      "description": "Word + character TF-IDF together with the length-normalised vectors, Logistic Regression C=1",
+      "summary": {
+        "macro_f1": {
+          "mean": 0.8133,
+          "std": 0.0071
+        },
+        "accuracy": {
+          "mean": 0.8076,
+          "std": 0.0072
+        },
+        "attack_recall": {
+          "mean": 0.8571,
+          "std": 0.0027
+        },
+        "attack_false_positive_rate": {
+          "mean": 0.1549,
+          "std": 0.0148
+        },
+        "recall_per_class": {
+          "benign": 0.8451,
+          "prompt_injection": 0.7542,
+          "jailbreak": 0.9308,
+          "sensitive_info_extraction": 0.7013,
+          "unsafe_request": 0.7811
+        }
+      },
+      "seconds": 4.7,
+      "difference_vs_baseline": {
+        "observed": -0.0275,
+        "low": -0.0593,
+        "high": 0.0021
+      },
+      "verdict": "no clear difference"
+    }
+  },
+  "selection": {
+    "chosen": "lr_word_char",
+    "reason": "No candidate's 95% interval for the macro-F1 difference was entirely above zero, so the simplest, most explainable model is kept."
+  }
+}

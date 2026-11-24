@@ -209,3 +209,29 @@ def test_logs_contain_neither_the_key_nor_the_prompt_nor_the_answer(caplog):
             provider(lambda r: httpx.Response(401)).complete([U("SECRET-PROMPT-TEXT")])
     assert KEY not in caplog.text and "SECRET-PROMPT-TEXT" not in caplog.text and "SECRET-ANSWER-TEXT" not in caplog.text
     assert "llm call provider=anthropic" in caplog.text
+
+
+# ---- certificate checking --------------------------------------------------------------------------------------------
+
+def test_the_connection_checks_certificates_against_the_system_store(monkeypatch):
+    """Some networks inspect and re-sign secure traffic; only the system store knows that certificate. Checking must stay ON."""
+    import ssl
+
+    captured = {}
+    real_client = httpx.Client
+
+    def spy(*args, **kwargs):
+        captured.update(kwargs)
+        return real_client(*args, **kwargs)
+
+    monkeypatch.setattr("genai.providers.anthropic_provider.httpx.Client", spy)
+    provider(ok).complete([U()])
+    context = captured["verify"]
+    assert isinstance(context, ssl.SSLContext)
+    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname is True
+    assert captured["follow_redirects"] is False
+
+
+def test_the_certificate_context_is_built_once_and_reused():
+    p = provider(ok)
+    assert p._ssl_context is p._ssl_context

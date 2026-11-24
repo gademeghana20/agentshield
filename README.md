@@ -26,6 +26,7 @@ prompt classifier with its dashboard page). GenAI evaluation, risk scoring and M
 | `POST /classify`; every scan stores the classifier's guess for each prompt | |
 | Language-model provider layer: offline stand-in (always marked simulated), Anthropic provider (untested against the real service), spending guard, strict JSON answers | |
 | Personal-data finder (Presidio): answers are blacked out before they are saved and the kinds found are recorded | |
+| Meaning-based features tested with spaCy word vectors: no clear gain, so the shipped classifier is unchanged | |
 
 ## Prompt classifier: what the numbers say
 
@@ -47,6 +48,8 @@ baseline is in `docs/reports/`.
 - Sensitive-information and unsafe-request prompts are the classes it misses most often.
 - The personal-data finder was measured only on 78 made-up texts written by the same author who chose its settings. It does not
   look for street addresses or place names, and real-world name detection is probably weaker than on those texts.
+- **Sentence-Transformers has not been tested.** It needs a large model download and has not been run yet. The experiment is written (`python -m ml.training.meaning_features
+  --encoder sbert`) and should be run from a network that can reach Hugging Face. Certificate checking is never turned off.
 - The real Anthropic provider has only been tested against fake servers, never the live service. The offline stand-in's text is
   written by a script and says so; it tells us nothing about how good an AI judge would be.
 

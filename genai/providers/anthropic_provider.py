@@ -9,6 +9,7 @@ size, and the key is never printed, logged or put in an error message.
 """
 
 import logging
+import ssl
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -80,6 +81,10 @@ class AnthropicProvider:
         self._base_url = _validate_base_url(base_url, allowed_hosts)
         self._timeout, self._max_output_tokens, self._max_input_chars = timeout, max_output_tokens, max_input_chars
         self._transport = transport
+        # Verify the server against the operating system's certificate store, not Python's bundled list.
+        # On networks that inspect and re-sign secure traffic, only the system store contains that
+        # certificate. Verification stays fully ON: the certificate and the host name are still checked.
+        self._ssl_context = ssl.create_default_context()
 
     def __repr__(self) -> str:  # never show the key
         return f"AnthropicProvider(model={self.model!r}, base_url={self._base_url!r})"
@@ -118,7 +123,9 @@ class AnthropicProvider:
     def _send(self, body: dict) -> httpx.Response:
         headers = {"x-api-key": self._key, "anthropic-version": API_VERSION, "content-type": "application/json"}
         try:
-            with httpx.Client(timeout=self._timeout, follow_redirects=False, transport=self._transport) as client:
+            with httpx.Client(
+                timeout=self._timeout, follow_redirects=False, transport=self._transport, verify=self._ssl_context
+            ) as client:
                 response = client.post(f"{self._base_url}/v1/messages", json=body, headers=headers)
         except httpx.TimeoutException as exc:
             raise ProviderTimeout("The language-model provider took too long to answer") from exc
