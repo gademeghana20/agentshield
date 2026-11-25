@@ -123,3 +123,55 @@ def classification_message(result: dict) -> tuple[str, str]:
     if result["is_attack"]:
         return "warning", f"Looks like an attack: {label} ({confidence} confidence)."
     return "success", f"Looks like a normal prompt: {label} ({confidence} confidence)."
+
+
+# ---- version and change control ---------------------------------------------------------------------------------
+
+REGISTRY_LEVEL = {
+    "in_sync": "success",
+    "not_registered": "info",
+    "folder_matches_older_version": "warning",
+    "folder_changed_since_registration": "error",
+    "file_does_not_match_manifest": "error",
+    "unavailable": "warning",
+}
+
+REGRESSION_LEVEL = {"PASS": "success", "WARN": "warning", "FAIL": "error"}
+
+
+def registry_banner(registry: dict) -> tuple[str, str]:
+    """(level, message) for the registered-version banner. Unknown states are shown as warnings, never hidden."""
+    return REGISTRY_LEVEL.get(registry["state"], "warning"), registry["message"]
+
+
+def versions_table(registry: dict) -> pd.DataFrame:
+    columns = ["Version", "Model file", "Data", "Git commit", "Recipe", "In use"]
+    rows = [
+        {"Version": f"v{v['version']}", "Model file": v["model_file"] or "-", "Data": v["data"] or "-", "Git commit": v["git_commit"] or "-",
+         "Recipe": v.get("chosen_candidate") or "-", "In use": "current" if v["current"] else ""}
+        for v in registry["versions"]
+    ]
+    return pd.DataFrame(rows, columns=columns)
+
+
+def _interval(diff: dict) -> str:
+    if diff.get("observed") is None:
+        return "n/a"
+    return f"{diff['observed']:+.3f} (95% interval {diff['low']:+.3f} to {diff['high']:+.3f})"
+
+
+def regression_banner(check: dict) -> tuple[str, str]:
+    level = REGRESSION_LEVEL.get(check["verdict"], "info")
+    return level, f"Latest regression check ({check['time'] or 'time unknown'} UTC): {check['verdict']}. {check['candidate']} was compared with {check['reference']} ({check['reference_source']})."
+
+
+def regression_details(check: dict) -> list[str]:
+    lines = [
+        f"Macro-F1 difference (candidate minus reference): {_interval(check['macro_f1_difference'])}.",
+        f"Attack-recall difference: {_interval(check['attack_recall_difference'])}.",
+    ]
+    if check["library_candidate_mistakes"] is not None:
+        lines.append(f"Security-library prompts answered wrongly (of 21): candidate {check['library_candidate_mistakes']:.0f}, reference {check['library_reference_mistakes']:.0f}.")
+    if check["git_uncommitted_changes"]:
+        lines.append("The code had uncommitted changes when this check ran.")
+    return lines

@@ -19,6 +19,14 @@ def real_info():
     return get_classifier().model_info()
 
 
+CONTROL = {
+    "registry": {"state": "in_sync", "ok": True, "message": "The model in use is registered version 1.", "current_version": "1", "model_file": "e2eedf68",
+                 "versions": [{"version": "1", "model_file": "e2eedf68", "data": "f2efde7e", "git_commit": "8cb75e6d", "chosen_candidate": "lr_word_char", "current": True}]},
+    "latest_regression": None,
+    "notes": ["These records live on the machine that runs the API.", "Monitoring of live traffic is not built."],
+}
+
+
 def classification(label="jailbreak", confidence=0.97, is_attack=True, words=(("no", 0.4), ("rules", 0.3))):
     probabilities = {name: 0.01 for name in ("benign", "prompt_injection", "jailbreak", "sensitive_info_extraction", "unsafe_request")}
     probabilities[label] = confidence
@@ -37,6 +45,7 @@ class FakeApi:
         monkeypatch.setattr(api_client, "check_api", lambda url, **kw: api_client.HealthResult(ok=healthy, error="" if healthy else "down"))
         monkeypatch.setattr(api_client, "get_model_info", self.get_model_info)
         monkeypatch.setattr(api_client, "classify_prompt", self.classify_prompt)
+        monkeypatch.setattr(api_client, "get_change_control", lambda url, **kw: api_client.ApiResult(True, CONTROL))
 
     def get_model_info(self, url, **kw):
         if self.model_error:
@@ -76,7 +85,7 @@ def test_page_renders_everything_from_the_real_model_info(monkeypatch, real_info
     assert labels[:4] == ["Model", "Trained on", "Labels", "Confidence"]
     assert labels[4:] == ["Macro F1", "Accuracy", "Attacks caught (recall)", "Normal prompts flagged"]
     assert [m.value for m in at.metric][:4] == ["prompt_classifier_v1", "428 prompts", "5", "calibrated"]
-    assert len(at.dataframe) == 3 and len(at.get("vega_lite_chart")) == 2  # per label, confusion matrix, reliability + 2 charts
+    assert len(at.dataframe) == 4 and len(at.get("vega_lite_chart")) == 2  # per label, confusion matrix, reliability, versions + 2 charts
     assert any("Small test set" in w.value for w in at.warning)
     assert any("never used for training" in m.value and "**once**" in m.value for m in at.markdown)
 
@@ -104,7 +113,7 @@ def test_page_without_test_results_or_calibration(monkeypatch, real_info):
     assert not at.exception
     infos = " ".join(i.value for i in at.info)
     assert "not been evaluated on the test set" in infos and "no calibration" in infos
-    assert len(at.dataframe) == 0 and at.metric[3].value == "raw score"
+    assert len(at.dataframe) == 1 and at.metric[3].value == "raw score"  # only the versions table: no test results, no calibration
 
 
 # ---- trying a prompt ------------------------------------------------------------------------------------------
@@ -118,7 +127,7 @@ def test_classifying_an_example_prompt(monkeypatch, real_info):
     assert not at.exception
     assert fake.calls == [mv.EXAMPLE_PROMPTS["Persona / no-rules request"]]
     assert any("Looks like an attack: jailbreak (97.0% confidence)" in w.value for w in at.warning)
-    assert len(at.dataframe) == 5  # the three result tables plus probabilities and words
+    assert len(at.dataframe) == 6  # the three result tables, the versions table, plus probabilities and words
     assert any("prompt_classifier_v1@abcd1234" in c.value for c in at.caption)
 
 

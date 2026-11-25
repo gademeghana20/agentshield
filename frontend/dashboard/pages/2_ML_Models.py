@@ -133,7 +133,29 @@ if st.button("Classify", type="primary", key="classify_button"):
                     st.caption("No single word stood out.")
             st.caption(f"{result['note']} Model {result['model_version']}.")
 
-# ---- 5. limits ---------------------------------------------------------------------------------------------------
+# ---- 5. where this version came from ------------------------------------------------------------------------
+
+st.subheader("5. Version and change control")
+control = api_client.get_change_control(API_BASE_URL)
+if not control.ok:
+    st.warning(f"Could not read the version records: {control.error}")
+else:
+    registry, latest = control.data["registry"], control.data["latest_regression"]
+    level, message = views.registry_banner(registry)
+    getattr(st, level)(message)
+    if registry["versions"]:
+        st.dataframe(views.versions_table(registry), hide_index=True, width="stretch")
+    if latest:
+        level, message = views.regression_banner(latest)
+        getattr(st, level)(message)
+        for line in views.regression_details(latest):
+            st.caption(line)
+    else:
+        st.caption("No regression check has been recorded yet. Run: `python -m ml.regression --candidate NAME --track`")
+    for note in control.data["notes"]:
+        st.caption(note)
+
+# ---- limits ---------------------------------------------------------------------------------------------------------
 
 with st.expander("What this model should NOT be used for", expanded=True):
     for limit in info["limitations"]:

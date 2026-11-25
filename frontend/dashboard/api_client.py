@@ -111,6 +111,11 @@ def get_model_info(base_url: str, **kwargs) -> ApiResult:
     return _call("GET", base_url, "/classify/model", **kwargs)
 
 
+def get_change_control(base_url: str, **kwargs) -> ApiResult:
+    """Registered version and latest regression check for the classifier (GET /classify/model/change-control)."""
+    return _call("GET", base_url, "/classify/model/change-control", **kwargs)
+
+
 def classify_prompt(base_url: str, text: str, **kwargs) -> ApiResult:
     """Ask the prompt classifier about one prompt (POST /classify)."""
     return _call("POST", base_url, "/classify", json={"text": text}, **kwargs)

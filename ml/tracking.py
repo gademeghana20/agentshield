@@ -187,6 +187,31 @@ def list_comparisons(directory: Path | None = None, limit: int = 10) -> list[dic
     ]
 
 
+def latest_regression(directory: Path | None = None) -> dict | None:
+    """The most recent finished regression check (see `ml/regression.py`), or None if there is none."""
+    directory = directory or DEFAULT_DIR
+    if not (directory / "mlflow.db").exists():
+        return None
+    client, _ = open_store(directory)
+    experiment = client.get_experiment_by_name(REGRESSION_EXPERIMENT)
+    if experiment is None:
+        return None
+    runs = client.search_runs([experiment.experiment_id], filter_string="tags.kind = 'regression_check' and attributes.status = 'FINISHED'",
+                              order_by=["attributes.start_time DESC"], max_results=1)
+    if not runs:
+        return None
+    run = runs[0]
+    m, params, tags = run.data.metrics, run.data.params, run.data.tags
+    return {
+        "run_id": run.info.run_id, "start_time_ms": run.info.start_time, "verdict": tags.get("verdict"),
+        "candidate": tags.get("candidate"), "reference": tags.get("reference"), "reference_source": params.get("reference_source"),
+        "dataset_sha256": params.get("dataset_sha256"), "git_commit": params.get("git_commit"), "git_uncommitted_changes": params.get("git_uncommitted_changes"),
+        "macro_f1_difference": {k: m.get(f"diff_macro_f1_{k}") for k in ("observed", "low", "high")},
+        "attack_recall_difference": {k: m.get(f"diff_attack_recall_{k}") for k in ("observed", "low", "high")},
+        "library_candidate_mistakes": m.get("library_candidate_mistakes"), "library_reference_mistakes": m.get("library_reference_mistakes"),
+    }
+
+
 def main(argv: list[str]) -> int:
     runs = list_comparisons(limit=int(argv[argv.index("--limit") + 1]) if "--limit" in argv else 10)
     if not runs:

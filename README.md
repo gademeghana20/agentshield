@@ -11,12 +11,12 @@ one of four attack types.
 
 Early development. Phases 1, 2 and 3 are done (security testing engine, then the machine-learning
 prompt classifier with its dashboard page). Phase 4 (GenAI evaluation) is done, and Phase 5 (risk scoring, advice, history, scan report) is
-done. MLOps (Phase 6) has started: experiment tracking, the model registry and the regression check work; monitoring is not built.
+done. MLOps (Phase 6) is done except live monitoring, which was deliberately skipped (there is no real traffic to monitor): experiment tracking, the model registry and the regression check work, and the ML Models page shows them.
 
 | Done | Not started |
 |---|---|
 | FastAPI backend with `/health` (reports database status) | Sentence embeddings, LLM-as-a-judge, adversarial test generation, Presidio, RAGAS (Phase 4) |
-| Streamlit dashboard: API check, Security Scans, ML Models and Risk and History pages | Monitoring (rest of Phase 6) |
+| Streamlit dashboard: API check, Security Scans, ML Models and Risk and History pages | Live monitoring of classifier traffic (skipped from Phase 6), optional integrations (Phase 7) |
 | Demo RAG assistant (fictional shop, synthetic documents, TF-IDF retrieval) | Optional integrations (Phase 7) |
 | 21 hand-written security test cases in 5 categories | Docker and CI/CD, deployment, final docs (Phase 8) |
 | Rule-based checker: pass, fail, error, review | |
@@ -40,6 +40,7 @@ done. MLOps (Phase 6) has started: experiment tracking, the model registry and t
 | Experiment tracking (MLflow, local only): `python -m ml.training.experiments --track` records a model comparison (data fingerprint, settings, library versions, git commit, every candidate's scores with intervals); `python -m ml.tracking` lists the runs | |
 | Model registry (MLflow, local only): `python -m ml.registry --register` records the classifier as a numbered version (model-file hash, data fingerprint, versions, git commit, copied files, link to the comparison that chose it); `python -m ml.registry` checks that the model folder is still the registered current version | |
 | Regression check: `python -m ml.regression --candidate NAME` compares a recipe with the registered current one on development data only, with a pass/warn/fail rule written down in advance (exit code 0, 2 or 1); `--track` records it in MLflow | |
+| ML Models page, section 5 "Version and change control": which registered version the model in use is (or a clear warning that it is not), the version table, and the latest regression check, from `GET /classify/model/change-control` | |
 
 ## Prompt classifier: what the numbers say
 
@@ -79,6 +80,7 @@ baseline is in `docs/reports/`.
 - MLflow records what happened; it does not by itself make a result reproducible (the fixed seeds and pinned library versions do, and they are recorded so a difference can be explained). MLflow 3.18 reports usage to the MLflow project by default; the tracking code switches that off before MLflow is imported, stores everything in a local SQLite file under `.mlflow/` (git-ignored), has no setting for a remote server, and replaces the user-name and script-path tags MLflow would otherwise fill in. Anything else that imports MLflow directly, instead of through `ml/tracking.py`, would not get those protections.
 - The model registry is an independent record, not a lock. The loader already refuses a model file that disagrees with its own manifest; the registry additionally notices a model that was swapped TOGETHER with its manifest. But it lives on this machine in `.mlflow/`, so anyone who can edit the model folder can also edit the registry. It does not decide whether a new model is better (that is the regression check, not built yet), and the API does not consult it: `python -m ml.registry` must be run to check. Registering copies files and recorded numbers; it never loads or evaluates the model and never touches the locked test set.
 - The regression check looks for DROPS, and its rule (documented at the top of `ml/regression.py`) was fixed before any result was seen and not changed afterwards. It judges a recipe on 428 development prompts from one author, so it can prove only large drops; the WARN thresholds exist for drops it cannot prove. PASS means "no regression detected", never "better" or "safe". It is sensitive to the 21 security-library prompts: one extra mistake there (4.8 points of that small set) raises a WARN, and the current recipe, although clearly better than the original baseline on cross-validation, gets exactly that WARN. It never uses the locked test set (enforced by a test). On a real run, `lr_c10` got WARN (it catches clearly more attacks but flags 0.087 more normal prompts) and `lr_stopwords` got FAIL.
+- The version and change-control section only reports what the local records say. It reads `.mlflow/` on the machine that runs the API, which anyone who can edit the model folder can also edit, and it has no live-traffic monitoring (skipped on purpose: this demo has no real users, so a drift monitor would have nothing real to watch). The first time the page is opened after the API starts it can take a few seconds, because reading the registry loads MLflow; the answer is then kept for 30 seconds.
 - The real Anthropic provider has only been tested against fake servers, never the live service. The offline stand-in's text is
   written by a script and says so; it tells us nothing about how good an AI judge would be.
 
@@ -100,6 +102,16 @@ python -m streamlit run frontend/dashboard/app.py
 
 # Run the tests
 python -m pytest -q
+```
+
+Model change control (Phase 6). Everything stays on this machine, in the git-ignored `.mlflow/` folder:
+
+```powershell
+python -m ml.training.experiments --track          # run the model comparison and record it
+python -m ml.registry --register                   # register the model in ml/models/ as the next version
+python -m ml.registry                              # is the model folder still the registered current version? (exit 0 = yes)
+python -m ml.regression --candidate lr_c10 --track # is a changed recipe worse than the current one? (exit 0 pass, 2 warn, 1 fail)
+python -m ml.tracking                              # list recorded comparisons
 ```
 
 API documentation: http://127.0.0.1:8000/docs (try `POST /classify`).

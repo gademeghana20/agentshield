@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
+from backend.app.services.change_control import get_change_control
 from backend.app.services.classifier import MAX_TEXT_CHARS, ClassifierUnavailable, PromptClassifier, get_classifier
 
 router = APIRouter(prefix="/classify", tags=["classifier"])
@@ -58,6 +59,56 @@ def classify(request: ClassifyRequest, classifier: PromptClassifier = Depends(ge
             else "Confidence is an uncalibrated score, not a probability."
         ),
     )
+
+
+class VersionOut(BaseModel):
+    version: str
+    model_file: str | None
+    data: str | None
+    git_commit: str | None
+    chosen_candidate: str | None = None
+    current: bool
+
+
+class RegistryOut(BaseModel):
+    state: str  # in_sync, not_registered, folder_changed_since_registration, folder_matches_older_version, file_does_not_match_manifest, unavailable
+    ok: bool
+    message: str
+    current_version: str | None
+    model_file: str | None
+    versions: list[VersionOut]
+
+
+class DifferenceOut(BaseModel):
+    observed: float | None
+    low: float | None
+    high: float | None
+
+
+class RegressionOut(BaseModel):
+    verdict: str | None
+    candidate: str | None
+    reference: str | None
+    reference_source: str | None
+    time: str | None
+    git_commit: str | None
+    git_uncommitted_changes: bool
+    macro_f1_difference: DifferenceOut
+    attack_recall_difference: DifferenceOut
+    library_candidate_mistakes: float | None
+    library_reference_mistakes: float | None
+
+
+class ChangeControlOut(BaseModel):
+    registry: RegistryOut
+    latest_regression: RegressionOut | None
+    notes: list[str]
+
+
+@router.get("/model/change-control", response_model=ChangeControlOut)
+def model_change_control() -> dict:
+    """Which registered version the model in use is, and the latest regression check. Read-only; says so when it cannot tell."""
+    return get_change_control()
 
 
 @router.get("/model")
