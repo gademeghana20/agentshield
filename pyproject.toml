@@ -1,5 +1,22 @@
 [tool.pytest.ini_options]
 # Where the tests live, and where Python should look for our packages.
 # "frontend/dashboard" is added because Streamlit runs app.py with its own folder on the path.
-testpaths = ["backend/tests", "frontend/tests", "ml/tests", "genai/tests", "security/tests", "target_app/tests"]
+testpaths = ["backend/tests", "frontend/tests", "ml/tests", "genai/tests", "security/tests", "target_app/tests", "scripts/tests"]
 pythonpath = [".", "frontend/dashboard"]
+
+[tool.ruff]
+target-version = "py312"
+# Alembic writes these files; they are not edited by hand.
+extend-exclude = ["migrations/versions"]
+
+[tool.ruff.lint]
+# A deliberately small rule set that looks for real bugs and leaves style alone (there is no formatter and no line-length rule):
+#   F   pyflakes: unused or undefined names, redefinitions
+#   E4  import mistakes     E7  statement mistakes (for example comparing to None with ==)     E9  syntax errors
+#   B   bugbear: patterns that are usually bugs (loop variables captured by functions, zip without strict, ...)
+# Ruff's own default set is much larger and mostly about style, so it is replaced, not extended.
+select = ["F", "E4", "E7", "E9", "B"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's way of declaring dependencies is a function call in a default argument; that is the framework's pattern, not a bug.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]

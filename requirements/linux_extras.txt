@@ -1,0 +1,11 @@
+# Packages that are only installed on Linux (for GitHub Actions and Docker). scripts/update_constraints.py cannot see them
+# when it runs on Windows, so they are recorded here by hand and appended to constraints.txt.
+# Refresh with (any machine that has uv):
+#   uv pip compile requirements/dev.in -c requirements/constraints.txt --python-platform x86_64-unknown-linux-gnu --python-version 3.12 --only-binary :all: --native-tls
+# and copy any package that is not already in constraints.txt.
+#   uvloop    a faster event loop that uvicorn[standard] uses on Linux
+#   gunicorn  pulled in by mlflow on Linux
+#   nvidia-nccl-cu13  pulled in by xgboost on Linux (a large GPU library this project never uses; see the note in the README)
+gunicorn==26.2.0
+nvidia-nccl-cu13==2.32.6
+uvloop==0.23.0

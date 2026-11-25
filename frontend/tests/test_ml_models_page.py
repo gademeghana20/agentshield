@@ -11,14 +11,6 @@ import model_views as mv
 PAGE = str(Path(__file__).resolve().parents[1] / "dashboard" / "pages" / "2_ML_Models.py")
 
 
-@pytest.fixture(scope="module")
-def real_info():
-    """The real output of the backend's /classify/model, so the page is tested against the true shape."""
-    from backend.app.services.classifier import get_classifier
-
-    return get_classifier().model_info()
-
-
 CONTROL = {
     "registry": {"state": "in_sync", "ok": True, "message": "The model in use is registered version 1.", "current_version": "1", "model_file": "e2eedf68",
                  "versions": [{"version": "1", "model_file": "e2eedf68", "data": "f2efde7e", "git_commit": "8cb75e6d", "chosen_candidate": "lr_word_char", "current": True}]},

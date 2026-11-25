@@ -53,5 +53,6 @@ class ScriptedProvider(OfflineProvider):
         self.conversations.append(list(messages))
         if not self._replies:
             raise ProviderError("the scripted provider has no replies left")
-        self._responder = lambda _messages, text=self._replies.pop(0): text
+        reply = self._replies.pop(0)
+        self._responder = lambda _messages, text=reply: text
         return super().complete(messages, max_tokens=max_tokens, temperature=temperature)

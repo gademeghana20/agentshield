@@ -66,7 +66,7 @@ def make_splits(
     for _family, members in order:
         counts = Counter(m.label.value for m in members)
 
-        def cost(split: str) -> tuple[float, float, float]:
+        def cost(split: str, counts: Counter = counts) -> tuple[float, float, float]:  # bound now; called within this same pass
             overshoot = sum(
                 max(0.0, current[split][label] + n - target[split][label]) / label_totals[label]
                 for label, n in counts.items()

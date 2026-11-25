@@ -1,0 +1,11 @@
+# Everything needed to work on the project: the application plus the tests, model tooling and the linter.
+# Install:  pip install -r requirements/dev.in -c requirements/constraints.txt
+
+-r app.in
+
+pytest
+xgboost          # model comparison and regression checks (ml/training/experiments.py)
+scipy            # confidence calibration (ml/training/calibrate.py)
+mlflow           # local experiment tracking and model registry (ml/tracking.py, ml/registry.py)
+ruff             # linter
+packaging        # scripts/update_constraints.py

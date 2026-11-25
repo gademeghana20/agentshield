@@ -1,6 +1,5 @@
 """Scans record two more signals per answer: is it backed by the target's own passages, and what the AI judge thought."""
 
-import json
 from pathlib import Path
 
 import httpx

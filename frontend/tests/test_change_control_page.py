@@ -5,7 +5,7 @@ import httpx
 import model_views as views
 import pytest
 from streamlit.testing.v1 import AppTest
-from test_ml_models_page import CONTROL, PAGE, FakeApi, real_info  # noqa: F401  (real_info is a fixture the page tests use)
+from test_ml_models_page import CONTROL, PAGE, FakeApi
 
 
 def registry(state="in_sync", ok=True, message="The model in use is registered version 1.", versions=None):

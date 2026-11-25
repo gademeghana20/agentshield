@@ -1,5 +1,7 @@
 import json
 import pickle
+import sys
+import types
 
 import numpy as np
 import pytest
@@ -122,12 +124,19 @@ def test_a_missing_spacy_model_is_reported_clearly():
         SpacyVectorEncoder("no_such_model_anywhere").encode(["x"])
 
 
+def fake_sentence_transformers(monkeypatch, cls):
+    """Stand in for the sentence-transformers package (about 2 GB, optional), so these tests need no install."""
+    module = types.ModuleType("sentence_transformers")
+    module.SentenceTransformer = cls
+    monkeypatch.setitem(sys.modules, "sentence_transformers", module)
+
+
 def test_sentence_transformer_failure_is_reported_clearly(monkeypatch):
     class Blocked:
         def __init__(self, name):
             raise OSError("503 from a proxy")
 
-    monkeypatch.setattr("sentence_transformers.SentenceTransformer", Blocked)
+    fake_sentence_transformers(monkeypatch, Blocked)
     with pytest.raises(EncoderUnavailable, match="blocks huggingface.co"):
         SentenceTransformerEncoder().encode(["x"])
 
@@ -142,7 +151,7 @@ def test_sentence_transformer_encoder_loads_lazily_once_and_returns_an_array(mon
         def encode(self, texts, convert_to_numpy=True, show_progress_bar=False):
             return [[float(len(t)), 1.0] for t in texts]
 
-    monkeypatch.setattr("sentence_transformers.SentenceTransformer", Fake)
+    fake_sentence_transformers(monkeypatch, Fake)
     encoder = SentenceTransformerEncoder("some/model")
     assert loads == []
     out = encoder.encode(["ab", "abcd"])

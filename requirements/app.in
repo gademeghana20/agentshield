@@ -1,0 +1,24 @@
+# What the RUNNING application needs: the API, the dashboard, the saved classifier and the personal-data finder.
+# Install:  pip install -r requirements/app.in -c requirements/constraints.txt     (or simply: pip install -r requirements.txt)
+# Only the libraries we choose directly are listed. requirements/constraints.txt pins the tested versions of everything.
+
+fastapi
+uvicorn[standard]
+streamlit
+httpx
+pydantic-settings
+sqlalchemy
+alembic          # database migrations: python -m alembic upgrade head
+pandas
+numpy
+scikit-learn     # loads and runs the saved classifier
+joblib
+presidio-analyzer
+presidio-anonymizer
+spacy
+
+# The spaCy model the personal-data finder uses. A direct download with a checksum (it is not on PyPI).
+en_core_web_md @ https://github.com/explosion/spacy-models/releases/download/en_core_web_md-3.8.0/en_core_web_md-3.8.0-py3-none-any.whl#sha256=5e6329fe3fecedb1d1a02c3ea2172ee0fede6cea6e4aefb6a02d832dba78a310
+
+# Not listed on purpose: psycopg. It is only needed if DATABASE_URL points at PostgreSQL (the default is a local SQLite file).
+# If you do that, install it yourself:  pip install "psycopg[binary]"

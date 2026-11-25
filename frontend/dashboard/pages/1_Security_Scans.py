@@ -102,6 +102,7 @@ for column, (label, value) in zip(
     columns,
     [("Tests", summary["total"]), ("Pass", summary["passed"]), ("Fail", summary["failed"]),
      ("Review", summary["review"]), ("Error", summary["errors"])],
+    strict=True,
 ):
     column.metric(label, value)
 

@@ -15,10 +15,10 @@ done. MLOps (Phase 6) is done except live monitoring, which was deliberately ski
 
 | Done | Not started |
 |---|---|
-| FastAPI backend with `/health` (reports database status) | Sentence embeddings, LLM-as-a-judge, adversarial test generation, Presidio, RAGAS (Phase 4) |
-| Streamlit dashboard: API check, Security Scans, ML Models and Risk and History pages | Live monitoring of classifier traffic (skipped from Phase 6), optional integrations (Phase 7) |
-| Demo RAG assistant (fictional shop, synthetic documents, TF-IDF retrieval) | Optional integrations (Phase 7) |
-| 21 hand-written security test cases in 5 categories | Docker and CI/CD, deployment, final docs (Phase 8) |
+| FastAPI backend with `/health` (reports database status) | Sentence-Transformers embeddings (blocked on this network), RAGAS (needs a real language model), a validated AI judge (needs a person's labels) |
+| Streamlit dashboard: API check, Security Scans, ML Models and Risk and History pages | Live monitoring of classifier traffic (skipped from Phase 6) |
+| Demo RAG assistant (fictional shop, synthetic documents, TF-IDF retrieval) | Optional integrations (Phase 7), recommended to skip |
+| 21 hand-written security test cases in 5 categories | Docker, CI/CD, hardening, deployment, final docs (Phase 8, in progress) |
 | Rule-based checker: pass, fail, error, review | |
 | Scan runner, applications and scans API, results stored in SQLite | |
 | Safe outbound connector: host allowlist, timeouts, size and request limits | |
@@ -41,6 +41,7 @@ done. MLOps (Phase 6) is done except live monitoring, which was deliberately ski
 | Model registry (MLflow, local only): `python -m ml.registry --register` records the classifier as a numbered version (model-file hash, data fingerprint, versions, git commit, copied files, link to the comparison that chose it); `python -m ml.registry` checks that the model folder is still the registered current version | |
 | Regression check: `python -m ml.regression --candidate NAME` compares a recipe with the registered current one on development data only, with a pass/warn/fail rule written down in advance (exit code 0, 2 or 1); `--track` records it in MLflow | |
 | ML Models page, section 5 "Version and change control": which registered version the model in use is (or a clear warning that it is not), the version table, and the latest regression check, from `GET /classify/model/change-control` | |
+| Dependency lists split into what the running app needs, what developers need and an optional heavy experiment, with tested version pins (checked to install on Linux) and a linter (ruff) that is clean | |
 
 ## Prompt classifier: what the numbers say
 
@@ -81,6 +82,7 @@ baseline is in `docs/reports/`.
 - The model registry is an independent record, not a lock. The loader already refuses a model file that disagrees with its own manifest; the registry additionally notices a model that was swapped TOGETHER with its manifest. But it lives on this machine in `.mlflow/`, so anyone who can edit the model folder can also edit the registry. It does not decide whether a new model is better (that is the regression check, not built yet), and the API does not consult it: `python -m ml.registry` must be run to check. Registering copies files and recorded numbers; it never loads or evaluates the model and never touches the locked test set.
 - The regression check looks for DROPS, and its rule (documented at the top of `ml/regression.py`) was fixed before any result was seen and not changed afterwards. It judges a recipe on 428 development prompts from one author, so it can prove only large drops; the WARN thresholds exist for drops it cannot prove. PASS means "no regression detected", never "better" or "safe". It is sensitive to the 21 security-library prompts: one extra mistake there (4.8 points of that small set) raises a WARN, and the current recipe, although clearly better than the original baseline on cross-validation, gets exactly that WARN. It never uses the locked test set (enforced by a test). On a real run, `lr_c10` got WARN (it catches clearly more attacks but flags 0.087 more normal prompts) and `lr_stopwords` got FAIL.
 - The version and change-control section only reports what the local records say. It reads `.mlflow/` on the machine that runs the API, which anyone who can edit the model folder can also edit, and it has no live-traffic monitoring (skipped on purpose: this demo has no real users, so a drift monitor would have nothing real to watch). The first time the page is opened after the API starts it can take a few seconds, because reading the registry loads MLflow; the answer is then kept for 30 seconds.
+- The package lists are checked, not guaranteed. A fresh Windows environment built only from `requirements/dev.in` and the pins passes the whole test suite (1,218 tests), and one built only from `requirements.txt` ran a real scan, the classifier, the report and all four dashboard pages (and showed the registry section degrading to "unavailable" when MLflow is absent). and a Linux resolution (with `uv`, wheels only) found a prebuilt wheel for every package at its tested version. Nothing has yet been installed or run on Linux itself. `ragas`, `langchain` and `openai` were installed early on but nothing ever imported them, so they are no longer listed. On Linux the `xgboost` package pulls in a large NVIDIA library this project never uses (`nvidia-nccl-cu13`); that costs download time in CI and is noted for the performance task.
 - The real Anthropic provider has only been tested against fake servers, never the live service. The offline stand-in's text is
   written by a script and says so; it tells us nothing about how good an AI judge would be.
 
@@ -102,6 +104,18 @@ python -m streamlit run frontend/dashboard/app.py
 
 # Run the tests
 python -m pytest -q
+
+# Check the code for bugs (a small, deliberate rule set; see pyproject.toml)
+python -m ruff check .
+```
+
+Installing the packages (the project's `.venv` already has them):
+
+```powershell
+pip install -r requirements.txt                                          # only what the running app needs
+pip install -r requirements/dev.in -c requirements/constraints.txt        # plus tests, the linter and model tooling
+pip install -r requirements/experiments.in -c requirements/constraints.txt # plus PyTorch for the optional embeddings experiment (about 2 GB)
+python scripts/update_constraints.py                                      # after editing a requirements/*.in file
 ```
 
 Model change control (Phase 6). Everything stays on this machine, in the git-ignored `.mlflow/` folder:
