@@ -32,6 +32,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DIR = ROOT / ".mlflow"
 EXPERIMENT = "prompt-classifier-model-comparison"
+REGRESSION_EXPERIMENT = "prompt-classifier-regression-checks"
 FIXED_USER = "agentshield"
 FIXED_SOURCE = "ml.training.experiments"
 
@@ -133,6 +134,39 @@ def log_comparison(results: dict, directory: Path | None = None) -> str:
         raise
     client.set_terminated(parent.info.run_id, "FINISHED")
     return parent.info.run_id
+
+
+def log_regression(result: dict, directory: Path | None = None) -> str:
+    """Record a finished regression check (the dict `ml.regression.run_regression` returns). Returns the run's id."""
+    directory = directory or DEFAULT_DIR
+    client, artifacts = open_store(directory)
+    meta = result["meta"]
+    run = client.create_run(experiment_id(client, artifacts, REGRESSION_EXPERIMENT), run_name=f"{meta['candidate']}-vs-{meta['reference']}",
+                            tags=_safe_tags({"kind": "regression_check", "verdict": result["verdict"], "candidate": meta["candidate"], "reference": meta["reference"]}))
+    run_id = run.info.run_id
+    try:
+        params = {k: v for k, v in meta.items() if k not in ("notes", "reference_info")}
+        for key, value in {**params, "reference_source": meta["reference_info"]["source"], **git_state(), "python": platform.python_version()}.items():
+            client.log_param(run_id, key, str(value))
+        metrics = {f"candidate_{k}": v for k, v in candidate_metrics_of(result["candidate"]).items()}
+        metrics |= {f"reference_{k}": v for k, v in candidate_metrics_of(result["reference"]).items()}
+        for name, diff in result["difference"].items():
+            metrics |= {f"diff_{name}_observed": diff["observed"], f"diff_{name}_low": diff["low"], f"diff_{name}_high": diff["high"]}
+        metrics |= {"library_candidate_mistakes": result["library"]["candidate_mistakes"], "library_reference_mistakes": result["library"]["reference_mistakes"]}
+        for name, value in metrics.items():
+            client.log_metric(run_id, name, float(value))
+        client.log_text(run_id, json.dumps(result, indent=2), "regression_check.json")
+    except BaseException:
+        client.set_terminated(run_id, "FAILED")
+        raise
+    client.set_terminated(run_id, "FINISHED")
+    return run_id
+
+
+def candidate_metrics_of(summary: dict) -> dict[str, float]:
+    return {**_stat("macro_f1", summary["macro_f1"]), **_stat("attack_recall", summary["attack_recall"]),
+            **_stat("attack_false_positive_rate", summary["attack_false_positive_rate"]),
+            **{f"recall_{label}": value for label, value in summary["recall_per_class"].items()}}
 
 
 def list_comparisons(directory: Path | None = None, limit: int = 10) -> list[dict]:

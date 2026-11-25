@@ -152,7 +152,7 @@ def registry_status(model_dir: Path = MODEL_DIR, directory: Path | None = None) 
     versions = _versions(client)
     current = _current_version(client)
     listing = [{"version": str(v.version), "artifact_sha256": v.tags.get("artifact_sha256"), "dataset_sha256": v.tags.get("dataset_sha256"),
-                "git_commit": v.tags.get("git_commit"), "current": str(v.version) == current} for v in versions]
+                "chosen_candidate": v.tags.get("chosen_candidate"), "git_commit": v.tags.get("git_commit"), "current": str(v.version) == current} for v in versions]
     if current is None:
         return _status("not_registered", False, "No model has been registered yet. Run: python -m ml.registry --register", digest, listing)
     registered = next(v for v in listing if v["current"])
