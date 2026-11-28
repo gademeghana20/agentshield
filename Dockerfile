@@ -45,7 +45,7 @@ CMD ["sh", "-c", "python -m alembic upgrade head && exec python -m uvicorn backe
 # ---- the screens -------------------------------------------------------------------------------------------------
 FROM base AS dashboard
 COPY requirements/constraints.txt ./requirements/constraints.txt
-RUN pip install streamlit pandas httpx -c requirements/constraints.txt
+RUN pip install streamlit pandas httpx Authlib -c requirements/constraints.txt
 COPY frontend/dashboard ./frontend/dashboard
 
 USER app
@@ -54,5 +54,6 @@ ENV ENVIRONMENT=production \
 EXPOSE 8501
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=5 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=4)"]
-# Streamlit's own usage statistics are switched off, like every other telemetry in this project.
-CMD ["python", "-m", "streamlit", "run", "frontend/dashboard/app.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true", "--browser.gatherUsageStats=false"]
+# First turn the AUTH_* environment variables into the secrets file Streamlit's sign-in reads (it writes nothing if they are not set,
+# and the dashboard then stays locked). Then start Streamlit, with its own usage statistics switched off like every other telemetry here.
+CMD ["sh", "-c", "python frontend/dashboard/auth_secrets.py --overwrite && exec python -m streamlit run frontend/dashboard/app.py --server.address=0.0.0.0 --server.port=8501 --server.headless=true --browser.gatherUsageStats=false"]

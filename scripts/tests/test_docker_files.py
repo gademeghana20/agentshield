@@ -115,7 +115,7 @@ def test_packages_are_installed_at_the_tested_versions():
 
 
 def test_the_dashboard_packages_are_all_in_the_app_requirements():
-    installed = {"streamlit", "pandas", "httpx"}
+    installed = {"streamlit", "pandas", "httpx", "Authlib"}
     assert installed <= set(re.findall(r"^([A-Za-z0-9_.\[\]-]+)", read("requirements/app.in"), re.M))
 
 
@@ -188,3 +188,47 @@ def test_the_dashboard_waits_for_a_healthy_api_and_finds_it_by_service_name(comp
     dashboard = compose["services"]["dashboard"]
     assert dashboard["depends_on"]["api"]["condition"] == "service_healthy"
     assert dashboard["environment"]["API_BASE_URL"] == "http://api:8000"
+
+
+# ---- sign-in in the dashboard image ----------------------------------------------------------------------------
+
+def test_the_dashboard_image_installs_authlib_and_writes_the_secrets_file_before_starting_streamlit():
+    assert any("Authlib" in run for run in instructions("dashboard", "RUN") if "pip install" in run)
+    command = json.loads(re.search(r"^CMD (\[.*\])$", "\n".join(stages()["dashboard"]), re.M).group(1))
+    assert command[:2] == ["sh", "-c"]
+    script = command[2]
+    assert script.index("auth_secrets.py --overwrite") < script.index("streamlit run")
+    assert "&& exec python -m streamlit" in script  # a failing secrets step stops the container instead of starting an unlocked one
+    assert (ROOT / "frontend" / "dashboard" / "auth_secrets.py").is_file()
+
+
+def test_compose_passes_every_sign_in_setting_to_the_dashboard_only_and_none_to_the_api(compose):
+    dashboard = compose["services"]["dashboard"]["environment"]
+    for name in ("AUTH_REQUIRED", "AUTH_GOOGLE_CLIENT_ID", "AUTH_GOOGLE_CLIENT_SECRET", "AUTH_COOKIE_SECRET", "AUTH_REDIRECT_URI", "ALLOWED_EMAILS"):
+        assert name in dashboard, name
+    assert not [name for name in compose["services"]["api"]["environment"] if name.startswith("AUTH_") or name == "ALLOWED_EMAILS"]
+
+
+def test_the_sign_in_settings_in_the_example_env_file_are_placeholders_only():
+    text = read(".env.example")
+    for name in ("AUTH_GOOGLE_CLIENT_ID", "AUTH_GOOGLE_CLIENT_SECRET", "AUTH_COOKIE_SECRET", "ALLOWED_EMAILS", "AUTH_REQUIRED"):
+        assert f"# {name}=" in text  # present, and commented out so nothing is switched on by copying the file
+    assert "apps.googleusercontent.com" not in text
+
+
+def test_a_compose_start_with_no_sign_in_settings_still_starts_the_dashboard(compose, tmp_path, monkeypatch):
+    """Compose passes every unset AUTH_* variable as an empty string (or its default). That must not look like a half-finished setup."""
+    import sys
+
+    monkeypatch.syspath_prepend(str(ROOT / "frontend" / "dashboard"))
+    sys.modules.pop("auth_secrets", None)
+    import auth_secrets
+
+    env = {}
+    for name, value in compose["services"]["dashboard"]["environment"].items():
+        match = re.fullmatch(r"\$\{[A-Z_]+:-(.*)\}", str(value))
+        if match and (name.startswith("AUTH_") or name == "ALLOWED_EMAILS"):
+            env[name] = match.group(1)  # what the container gets when the person set nothing
+    assert env and set(env) >= {"AUTH_REDIRECT_URI", "AUTH_GOOGLE_CLIENT_ID"}
+    assert auth_secrets.main(["--path", str(tmp_path / "secrets.toml"), "--overwrite"], env=env) == 0
+    assert not (tmp_path / "secrets.toml").exists()

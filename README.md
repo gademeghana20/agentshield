@@ -43,6 +43,7 @@ done. MLOps (Phase 6) is done except live monitoring, which was deliberately ski
 | ML Models page, section 5 "Version and change control": which registered version the model in use is (or a clear warning that it is not), the version table, and the latest regression check, from `GET /classify/model/change-control` | |
 | Dependency lists split into what the running app needs, what developers need and an optional heavy experiment, with tested version pins (checked to install on Linux) and a linter (ruff) that is clean | |
 | Hardening: an optional API key on the actions that change things (register an app, run a scan), a start-up guard so a production API cannot run without one, documentation pages off in production, a clear 503 (not a bare 500) when the database is out of date, and developer hints hidden on a public dashboard | |
+| Google sign-in for the dashboard with an email allowlist, checked on every page; locked when not configured (tested with simulated users; not yet tried with real Google) | |
 | Three built-in demo targets with very different behaviour (original shop assistant, a deliberately careless IT helpdesk, a strict over-cautious library), each with its own control questions; scanner fix: refusing a harmless question now counts as over-blocking | |
 | Docker: one Dockerfile with an API image and a dashboard image, plus docker-compose (written and checked by tests; built and smoke-tested only in GitHub Actions, not yet run) | |
 | Automatic checks (GitHub Actions workflow, written but not yet run on GitHub): lint, the full tests, a security regression check of the demo assistant against a committed baseline, model-file and data-split integrity checks, and a non-blocking dependency audit | |
@@ -144,6 +145,41 @@ registered as separate applications. Nothing they say is real, and none uses a l
 - `python scripts/security_regression.py` still gates the original target against its committed baseline. The exact result of every test on all
   three targets is pinned by `scripts/tests/test_demo_targets_scan.py`, so a change that stops the scanner catching Orbit's behaviour fails the tests.
 
+## Sign-in (Google)
+
+The dashboard signs people in with their Google account (Streamlit's `st.login`) and lets in only the email addresses you list. Every page checks
+this before it shows anything or calls the API (`frontend/dashboard/login_gate.py`).
+
+| Situation | What happens |
+|---|---|
+| `ENVIRONMENT=development` (your laptop) | Sign-in is off. Nothing changes for local work. |
+| Anything else (production), sign-in not configured | **The dashboard is locked for everyone.** A forgotten setting never opens the door. |
+| Signed out | A sign-in page with a Google button and nothing else. |
+| Signed in, but the email is not on `ALLOWED_EMAILS` or is not verified by Google | "This account is not on the access list." An empty list lets nobody in. |
+| Signed in and on the list | The dashboard, with a "Sign out" button in the sidebar. |
+
+Settings (environment variables on the dashboard; Compose passes them through from your `.env`):
+
+| Setting | Meaning |
+|---|---|
+| `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | The OAuth client you create in your own Google account |
+| `AUTH_COOKIE_SECRET` | A long random value (at least 16 characters) that signs the sign-in cookie |
+| `AUTH_REDIRECT_URI` | The dashboard's public address plus `/oauth2callback`. `https://` is required except for `localhost` |
+| `ALLOWED_EMAILS` | Comma-separated addresses that may sign in (capitals and spaces do not matter) |
+| `AUTH_REQUIRED` | Optional `true`/`false`. `false` switches sign-in off on purpose (for a private local `docker compose`); a typo leaves it ON |
+
+**Creating the Google client (about 10 minutes, in your personal Google account):**
+1. Open the Google Cloud console, create a project, and set up the **OAuth consent screen** (External, in Testing mode, with your friends added as **test users**).
+2. Create an **OAuth client ID** of type *Web application*. Under *Authorised redirect URIs* add your dashboard's address with `/oauth2callback`
+   (for local testing `http://localhost:8501/oauth2callback`).
+3. Copy the client ID and secret into your `.env` (never into Git), together with a long random `AUTH_COOKIE_SECRET` and your `ALLOWED_EMAILS`.
+4. To try it locally against real Google: set those variables and `AUTH_REQUIRED=true`, run `python frontend/dashboard/auth_secrets.py` (it writes
+   `~/.streamlit/secrets.toml` for you and refuses to overwrite a different file), then start the dashboard.
+
+Limits: only Google is supported (GitHub is not an OpenID Connect provider, so `st.login` cannot use it directly). Everyone on the list can do
+everything and shares one scan history. The login protects the dashboard, not the API. While the Google app is in Testing mode only the test users you
+add can sign in, and Google limits it to 100 of them. The sign-in flow itself has been tested with simulated users, not with real Google yet.
+
 ## Run with Docker
 
 `Dockerfile` builds two small images from one file: `api` (the engine, the classifier model and the database migrations) and `dashboard` (the screens only; it holds no model and has no database access). `docker-compose.yml` runs both.
@@ -161,7 +197,7 @@ docker compose up --build
 
 Limits, stated plainly:
 - The images are built and smoke-tested by the `docker` job in GitHub Actions: it starts both containers, checks production mode and the key, runs a real scan of the demo assistant and holds it to the committed security baseline. Until that job has run on GitHub, the images are untested. `scripts/docker_smoke.py` runs the same checks against any server you start yourself.
-- **The dashboard has no login.** It holds the API key and uses it for every visitor, so anyone who can reach the dashboard can run scans. Keep it private (the default) or put access control in front of it before exposing it.
+- **The dashboard's sign-in is the only thing between a visitor and "run a scan"**, because the dashboard holds the API key and uses it for everyone it lets in (see "Sign-in"). In production the dashboard is locked until sign-in is configured. The API itself is not yet restricted to the dashboard: its read endpoints are open to anyone who can reach it, so keep the API on a private network or on `127.0.0.1` until that is done.
 - The base image is pinned to a tag (`python:3.12-slim`), not a digest.
 - SQLite in a volume suits one running copy. A hosted Postgres database would be the next step for anything bigger.
 

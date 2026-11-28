@@ -8,12 +8,14 @@ import os
 
 import streamlit as st
 from api_client import check_api
+from login_gate import require_login
 
 API_BASE_URL = os.environ.get("API_BASE_URL", "http://127.0.0.1:8000")
 # Developer hints (addresses, commands, technical details) are for your own laptop only.
 DEVELOPMENT = os.environ.get("ENVIRONMENT", "development").strip().lower() == "development"
 
 st.set_page_config(page_title="AgentShield", layout="centered")
+require_login()  # nothing below runs, and no API call is made, for anyone who may not see this page
 
 st.title("AgentShield")
 st.caption("AI Security, Evaluation & Observability Platform")

@@ -5,6 +5,7 @@
 fastapi
 uvicorn[standard]
 streamlit
+Authlib          # lets Streamlit's st.login sign people in with Google (frontend/dashboard/login_gate.py)
 httpx
 pydantic-settings
 sqlalchemy

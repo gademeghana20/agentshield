@@ -79,6 +79,7 @@ def test_development_shows_the_developer_hints(monkeypatch):
 
 def test_public_mode_hides_the_address_the_command_and_the_technical_error(monkeypatch):
     monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("AUTH_REQUIRED", "false")  # these tests are about what the Home page shows; sign-in has its own tests
     monkeypatch.setattr(api_client, "check_api", _down())
     at = AppTest.from_file(APP_FILE).run()
     assert not at.exception
@@ -92,6 +93,7 @@ def test_public_mode_hides_the_address_the_command_and_the_technical_error(monke
 
 def test_public_mode_does_not_show_the_health_details(monkeypatch):
     monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("AUTH_REQUIRED", "false")  # these tests are about what the Home page shows; sign-in has its own tests
     monkeypatch.setattr(api_client, "check_api", lambda url: api_client.HealthResult(ok=True, details={"database": "up"}))
     at = AppTest.from_file(APP_FILE).run()
     assert [s.value for s in at.success] == ["API OK"]

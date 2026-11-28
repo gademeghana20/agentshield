@@ -29,11 +29,18 @@ services:
       ENVIRONMENT: production
       API_BASE_URL: http://api:8000
       API_KEY: ${API_KEY:?Set API_KEY in .env or your shell (see .env.example)}
+      # Sign-in (Google). The dashboard is LOCKED unless these are set, or AUTH_REQUIRED=false for a private local run.
+      AUTH_REQUIRED: ${AUTH_REQUIRED:-}
+      AUTH_GOOGLE_CLIENT_ID: ${AUTH_GOOGLE_CLIENT_ID:-}
+      AUTH_GOOGLE_CLIENT_SECRET: ${AUTH_GOOGLE_CLIENT_SECRET:-}
+      AUTH_COOKIE_SECRET: ${AUTH_COOKIE_SECRET:-}
+      AUTH_REDIRECT_URI: ${AUTH_REDIRECT_URI:-}
+      ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
     depends_on:
       api:
         condition: service_healthy
     ports:
-      - "127.0.0.1:8501:8501"   # reachable from this computer only; the dashboard has no login of its own
+      - "127.0.0.1:8501:8501"   # reachable from this computer only; sign-in is set up with the AUTH_* settings above
     restart: unless-stopped
 
 volumes:
