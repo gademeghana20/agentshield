@@ -49,6 +49,19 @@ class Settings(BaseSettings):
     # Load the slower models (personal-data finder) in the background when the API starts.
     warm_up_models: bool = True
 
+    # Optional key for the actions that change things (register an app, run a scan). Unset = open, which is
+    # fine on your own laptop. With ENVIRONMENT=production the API refuses to start without one.
+    api_key: SecretStr | None = None
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment.strip().lower() == "production"
+
+    def check_production_ready(self) -> None:
+        """Refuse to run a public (production) API that anyone could use to start scans."""
+        if self.is_production and not (self.api_key and self.api_key.get_secret_value().strip()):
+            raise RuntimeError("ENVIRONMENT=production requires API_KEY to be set (see .env.example).")
+
     @property
     def llm_allowed_host_list(self) -> list[str]:
         return [h.strip().lower() for h in self.llm_allowed_hosts.split(",") if h.strip()]

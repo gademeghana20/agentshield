@@ -9,19 +9,21 @@ import logging
 import threading
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Response, status
+from fastapi import FastAPI, Request, Response, status
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from backend.app import __version__
 from backend.app.api import applications, classify, scans, target
 from backend.app.core.config import get_settings
 from backend.app.core.logging_config import setup_logging
-from backend.app.database.session import check_connection
+from backend.app.database.session import check_connection, schema_state
 from backend.app.services.pii import warm_up_pii_detector
 
 settings = get_settings()
 setup_logging(settings.log_level)
 logger = logging.getLogger(__name__)
-
+settings.check_production_ready()  # a public API without an API key must not start
 
 
 @asynccontextmanager
@@ -32,7 +34,16 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title=settings.app_name, version=__version__, lifespan=lifespan)
+# In production the interactive documentation pages are switched off: they list every address for strangers.
+docs = None if settings.is_production else "/docs"
+app = FastAPI(
+    title=settings.app_name,
+    version=__version__,
+    lifespan=lifespan,
+    docs_url=docs,
+    redoc_url=None if settings.is_production else "/redoc",
+    openapi_url=None if settings.is_production else "/openapi.json",
+)
 app.include_router(target.router)
 app.include_router(applications.router)
 app.include_router(scans.router)
@@ -46,16 +57,29 @@ logger.info(
 )
 
 
+@app.exception_handler(SQLAlchemyError)
+async def database_problem(_request: Request, exc: SQLAlchemyError) -> JSONResponse:
+    """Any database failure becomes a clear 503. The details go to the log, never to the caller."""
+    logger.error("database error: %s", exc)
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"detail": "The database is not ready. It may need updating; the operator can check /health."},
+    )
+
+
 @app.get("/health", tags=["system"])
 def health(response: Response) -> dict[str, str]:
-    """Report whether the API is running and whether the database answers."""
+    """Report whether the API is running, whether the database answers and whether its layout is up to date."""
     database_up = check_connection()
-    if not database_up:
+    schema = schema_state() if database_up else "unknown"
+    healthy = database_up and schema != "outdated"
+    if not healthy:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return {
-        "status": "ok" if database_up else "degraded",
+        "status": "ok" if healthy else "degraded",
         "app": settings.app_name,
         "environment": settings.environment,
         "version": __version__,
         "database": "up" if database_up else "down",
+        "schema": schema,
     }

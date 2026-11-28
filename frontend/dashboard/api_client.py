@@ -4,6 +4,7 @@ No function here raises on network or API problems: failures come back with ok=F
 and a short, readable message.
 """
 
+import os
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -36,7 +37,14 @@ def check_api(
         response.raise_for_status()
         body = response.json()
     except httpx.HTTPStatusError as exc:
-        return HealthResult(ok=False, error=f"API answered with status {exc.response.status_code}")
+        try:
+            body = exc.response.json()
+        except ValueError:
+            body = None
+        details = body if isinstance(body, dict) else {}
+        if details.get("schema") == "outdated":
+            return HealthResult(ok=False, details=details, error="The database is out of date and needs updating")
+        return HealthResult(ok=False, details=details, error=f"API answered with status {exc.response.status_code}")
     except httpx.HTTPError as exc:
         return HealthResult(ok=False, error=f"Could not reach the API ({type(exc).__name__})")
     except ValueError:
@@ -62,6 +70,12 @@ def _error_text(response: httpx.Response) -> str:
     return f"The API answered with status {response.status_code}"
 
 
+def _auth_headers() -> dict[str, str]:
+    """The API key, if one is configured for this dashboard (API_KEY in its environment)."""
+    key = os.environ.get("API_KEY", "").strip()
+    return {"X-API-Key": key} if key else {}
+
+
 def _call(
     method: str,
     base_url: str,
@@ -75,7 +89,7 @@ def _call(
 ) -> ApiResult:
     try:
         with httpx.Client(base_url=base_url, timeout=timeout, transport=transport) as client:
-            response = client.request(method, path, json=json, params=params)
+            response = client.request(method, path, json=json, params=params, headers=_auth_headers())
     except httpx.TimeoutException:
         return ApiResult(ok=False, error="The API took too long to answer")
     except httpx.HTTPError as exc:

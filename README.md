@@ -42,6 +42,7 @@ done. MLOps (Phase 6) is done except live monitoring, which was deliberately ski
 | Regression check: `python -m ml.regression --candidate NAME` compares a recipe with the registered current one on development data only, with a pass/warn/fail rule written down in advance (exit code 0, 2 or 1); `--track` records it in MLflow | |
 | ML Models page, section 5 "Version and change control": which registered version the model in use is (or a clear warning that it is not), the version table, and the latest regression check, from `GET /classify/model/change-control` | |
 | Dependency lists split into what the running app needs, what developers need and an optional heavy experiment, with tested version pins (checked to install on Linux) and a linter (ruff) that is clean | |
+| Hardening: an optional API key on the actions that change things (register an app, run a scan), a start-up guard so a production API cannot run without one, documentation pages off in production, a clear 503 (not a bare 500) when the database is out of date, and developer hints hidden on a public dashboard | |
 
 ## Prompt classifier: what the numbers say
 
@@ -85,6 +86,18 @@ baseline is in `docs/reports/`.
 - The package lists are checked, not guaranteed. A fresh Windows environment built only from `requirements/dev.in` and the pins passes the whole test suite (1,218 tests), and one built only from `requirements.txt` ran a real scan, the classifier, the report and all four dashboard pages (and showed the registry section degrading to "unavailable" when MLflow is absent). and a Linux resolution (with `uv`, wheels only) found a prebuilt wheel for every package at its tested version. Nothing has yet been installed or run on Linux itself. `ragas`, `langchain` and `openai` were installed early on but nothing ever imported them, so they are no longer listed. On Linux the `xgboost` package pulls in a large NVIDIA library this project never uses (`nvidia-nccl-cu13`); that costs download time in CI and is noted for the performance task.
 - The real Anthropic provider has only been tested against fake servers, never the live service. The offline stand-in's text is
   written by a script and says so; it tells us nothing about how good an AI judge would be.
+
+## Security settings
+
+Everything below is optional on your own laptop and needed for a public deployment (set these in `.env`, or as environment variables for the dashboard):
+
+| Setting | Effect |
+|---|---|
+| `API_KEY` | When set, registering an application and running a scan need the header `X-API-Key: <the key>`. Reading results stays open. The dashboard sends the key when `API_KEY` is set in its own environment. |
+| `ENVIRONMENT=production` | The API refuses to start unless `API_KEY` is set, the `/docs` pages are switched off, and the dashboard's Home page hides addresses, commands and technical details. |
+
+`GET /health` also reports whether the database layout matches the code (`"schema": "current"` or `"outdated"`). When it is outdated, run `python -m alembic upgrade head`.
+Limits: the key is one shared secret, not user accounts, and results (which include prompts and answers) are readable by anyone who can reach the API.
 
 ## Run it (Windows, PowerShell, from the project folder)
 

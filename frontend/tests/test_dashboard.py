@@ -60,3 +60,77 @@ def test_page_shows_error_when_api_down(monkeypatch):
     assert not at.exception
     assert "boom" in at.error[0].value
     assert not at.success
+
+
+# ---- Task 40: developer hints only in development, the API key, an out-of-date database ----------------
+
+def _down(error="Could not reach the API (ConnectError)", details=None):
+    return lambda url: api_client.HealthResult(ok=False, error=error, details=details or {})
+
+
+def test_development_shows_the_developer_hints(monkeypatch):
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    monkeypatch.setattr(api_client, "check_api", _down())
+    at = AppTest.from_file(APP_FILE).run()
+    assert not at.exception
+    assert "127.0.0.1" in " ".join(m.value for m in at.markdown)
+    assert "uvicorn" in at.info[0].value
+
+
+def test_public_mode_hides_the_address_the_command_and_the_technical_error(monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setattr(api_client, "check_api", _down())
+    at = AppTest.from_file(APP_FILE).run()
+    assert not at.exception
+    assert "temporarily unavailable" in at.error[0].value
+    shown = " ".join([e.value for e in at.error] + [m.value for m in at.markdown] + [i.value for i in at.info])
+    assert "127.0.0.1" not in shown
+    assert "uvicorn" not in shown
+    assert "ConnectError" not in shown
+    assert not at.info
+
+
+def test_public_mode_does_not_show_the_health_details(monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setattr(api_client, "check_api", lambda url: api_client.HealthResult(ok=True, details={"database": "up"}))
+    at = AppTest.from_file(APP_FILE).run()
+    assert [s.value for s in at.success] == ["API OK"]
+    assert not at.json
+
+
+def test_development_tells_you_when_the_database_needs_updating(monkeypatch):
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    monkeypatch.setattr(api_client, "check_api", _down("The database is out of date and needs updating", {"schema": "outdated"}))
+    at = AppTest.from_file(APP_FILE).run()
+    assert not at.exception
+    assert "needs updating" in at.error[0].value
+    assert "alembic upgrade head" in at.info[0].value
+
+
+def test_check_api_understands_an_out_of_date_database():
+    body = {"status": "degraded", "database": "up", "schema": "outdated"}
+    result = check_api("http://testserver", transport=_transport(lambda r: httpx.Response(503, json=body)))
+    assert result.ok is False
+    assert result.details["schema"] == "outdated"
+    assert "needs updating" in result.error
+
+
+def test_the_dashboard_sends_the_api_key_only_when_one_is_set(monkeypatch):
+    seen = []
+
+    def handler(request):
+        seen.append(request.headers.get("x-api-key"))
+        return httpx.Response(200, json=[])
+
+    monkeypatch.delenv("API_KEY", raising=False)
+    api_client.list_applications("http://testserver", transport=_transport(handler))
+    monkeypatch.setenv("API_KEY", "  my-key  ")
+    api_client.list_applications("http://testserver", transport=_transport(handler))
+    assert seen == [None, "my-key"]
+
+
+def test_a_refused_key_is_reported_in_plain_words():
+    reply = httpx.Response(401, json={"detail": "A valid API key is required for this action."})
+    result = api_client.register_application("http://testserver", "x", "http://127.0.0.1:8000", transport=_transport(lambda r: reply))
+    assert result.ok is False
+    assert "API key" in result.error

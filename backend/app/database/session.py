@@ -6,6 +6,7 @@ Nothing connects when this file is imported. Connections open on first use.
 from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import lru_cache
+from pathlib import Path
 
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import make_url
@@ -52,6 +53,27 @@ def session_scope(url: str | None = None) -> Iterator[Session]:
         raise
     finally:
         session.close()
+
+
+def schema_state(url: str | None = None) -> str:
+    """Is the database's layout the one this code expects? 'current', 'outdated' or 'unknown'.
+
+    Compares the migration the database is on with the newest migration in the code. 'unknown' means
+    the check itself could not run (for example the migrations folder is missing), which is not an error.
+    """
+    from alembic.script import ScriptDirectory
+
+    migrations = Path(__file__).resolve().parents[3] / "migrations"
+    try:
+        head = ScriptDirectory(str(migrations)).get_current_head()
+    except Exception:
+        return "unknown"
+    try:
+        with get_engine(url).connect() as connection:
+            row = connection.execute(text("SELECT version_num FROM alembic_version")).first()
+    except Exception:
+        return "outdated"  # the database answers but has no migration record: no migration has been applied
+    return "current" if row is not None and row[0] == head else "outdated"
 
 
 def check_connection(url: str | None = None) -> bool:
