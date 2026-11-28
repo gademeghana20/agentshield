@@ -1,0 +1,22 @@
+# The look of the dashboard. Streamlit reads this when started from the project root (and the dashboard image copies it).
+# Sign-in secrets do NOT go here: they live in secrets.toml, which Git ignores.
+
+[client]
+toolbarMode = "minimal"            # hides the "Deploy" button and the developer menu for visitors
+
+[theme]
+base = "light"
+primaryColor = "#2A5BD7"           # the brand blue. It is deliberately not red/amber/green, which are reserved for risk levels
+backgroundColor = "#F4F6FB"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#17233B"
+borderColor = "#DDE3EE"
+baseRadius = "0.6rem"
+font = "sans-serif"
+
+[theme.sidebar]
+backgroundColor = "#0E1B33"
+secondaryBackgroundColor = "#17294B"
+textColor = "#DCE6F7"
+primaryColor = "#7FA6FF"
+borderColor = "#1F3358"

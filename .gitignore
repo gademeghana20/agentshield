@@ -31,3 +31,6 @@ hf_cache/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Streamlit sign-in secrets (the dashboard reads them from here or from ~/.streamlit; never commit them)
+.streamlit/secrets.toml

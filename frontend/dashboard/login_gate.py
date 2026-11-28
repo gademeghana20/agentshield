@@ -31,6 +31,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 import streamlit as st
+import style
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +77,7 @@ def settings_from_env(env: Mapping[str, str] | None = None) -> AuthSettings:
 
 
 def _header() -> None:
+    style.signed_out_chrome()
     st.title("AgentShield")
     st.caption("AI Security, Evaluation & Observability Platform")
 
@@ -90,15 +92,20 @@ def _locked(settings: AuthSettings) -> None:
 
 
 def _sign_in_page() -> None:
-    _header()
-    st.subheader("Sign in")
-    st.write("Sign in with your Google account to use AgentShield. Access is limited to people on the invitation list.")
-    if st.button("Sign in with Google", type="primary"):
-        try:
-            st.login()
-        except Exception:
-            logger.exception("st.login failed")
-            st.error("Sign-in is not working on this server. Please tell the owner.")
+    style.signed_out_chrome()
+    left, right = st.columns([1.15, 1], gap="large")
+    left.markdown(style.brand_panel(), unsafe_allow_html=True)
+    with right:
+        st.markdown('<div class="as-signin-card"></div>', unsafe_allow_html=True)
+        st.subheader("Sign in")
+        st.write("Use your Google account. Access is limited to people on the invitation list.")
+        if st.button("Sign in with Google", type="primary", use_container_width=True):
+            try:
+                st.login()
+            except Exception:
+                logger.exception("st.login failed")
+                st.error("Sign-in is not working on this server. Please tell the owner.")
+        st.caption("AgentShield only sees your name and verified email address.")
     st.stop()
 
 

@@ -6,7 +6,7 @@ from streamlit.testing.v1 import AppTest
 import api_client
 from api_client import check_api
 
-APP_FILE = str(Path(__file__).resolve().parents[1] / "dashboard" / "app.py")
+APP_FILE = str(Path(__file__).resolve().parents[1] / "dashboard" / "Home.py")
 
 
 def _transport(handler):
@@ -151,6 +151,7 @@ def test_every_dashboard_call_to_the_api_carries_the_key_now_that_reading_is_loc
     url = "http://testserver"
     calls = [
         lambda: api_client.list_applications(url, transport=transport),
+        lambda: api_client.list_demo_targets(url, transport=transport),
         lambda: api_client.register_application(url, "n", "http://127.0.0.1:8000", transport=transport),
         lambda: api_client.list_scans(url, transport=transport),
         lambda: api_client.get_scan(url, 1, transport=transport),
@@ -174,5 +175,5 @@ def test_all_the_client_functions_are_covered_by_that_test():
 
     public = {name for name, obj in inspect.getmembers(api_client, inspect.isfunction)
               if not name.startswith("_") and obj.__module__ == api_client.__name__ and name != "check_api"}
-    assert public == {"list_applications", "register_application", "list_scans", "get_scan", "get_model_info", "get_change_control",
+    assert public == {"list_applications", "list_demo_targets", "register_application", "list_scans", "get_scan", "get_model_info", "get_change_control",
                       "classify_prompt", "run_scan", "get_trend", "compare_scans", "get_scan_report"}

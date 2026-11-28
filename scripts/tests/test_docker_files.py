@@ -100,7 +100,7 @@ def test_the_model_and_the_knowledge_base_survive_dockerignore():
 
 
 def test_the_dashboard_image_holds_only_the_screens_and_the_dashboard_needs_nothing_else():
-    assert copy_sources("dashboard") == ["requirements/constraints.txt", "frontend/dashboard"]
+    assert copy_sources("dashboard") == ["requirements/constraints.txt", "frontend/dashboard", ".streamlit/config.toml"]
     for path in (ROOT / "frontend" / "dashboard").rglob("*.py"):
         text = path.read_text(encoding="utf-8")
         assert not re.search(r"^\s*(?:from|import)\s+(backend|genai|ml|security|target_app)\b", text, re.M), path
@@ -232,3 +232,10 @@ def test_a_compose_start_with_no_sign_in_settings_still_starts_the_dashboard(com
     assert env and set(env) >= {"AUTH_REDIRECT_URI", "AUTH_GOOGLE_CLIENT_ID"}
     assert auth_secrets.main(["--path", str(tmp_path / "secrets.toml"), "--overwrite"], env=env) == 0
     assert not (tmp_path / "secrets.toml").exists()
+
+
+def test_the_dashboard_image_carries_the_theme_but_never_the_sign_in_secrets():
+    assert ".streamlit/config.toml" in copy_sources("dashboard")
+    assert all("secrets" not in source for stage in ("api", "dashboard") for source in copy_sources(stage))
+    assert ignored(".streamlit/secrets.toml") and not ignored(".streamlit/config.toml")
+    assert ".streamlit/secrets.toml" in read(".gitignore")

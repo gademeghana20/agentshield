@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="46" viewBox="0 0 220 46" role="img" aria-label="AgentShield">
+  <path d="M23 3 L40 9.5 V22 C40 32.5 32.8 40.3 23 43 C13.2 40.3 6 32.5 6 22 V9.5 Z" fill="#2A5BD7" stroke="#8FB0FF" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M15.5 22.5 l5.2 5.2 9.8-11.2" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="50" y="30.5" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="23" font-weight="700" fill="#FFFFFF" letter-spacing="-0.3">AgentShield</text>
+</svg>

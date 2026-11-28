@@ -9,11 +9,13 @@ import api_client
 from login_gate import require_login
 import model_views as views
 import streamlit as st
+import style
 
 API_BASE_URL = os.environ.get("API_BASE_URL", "http://127.0.0.1:8000")
 
 st.set_page_config(page_title="ML Models - AgentShield", layout="wide")
 require_login()  # nothing below runs, and no API call is made, for anyone who may not see this page
+style.chrome()
 st.title("ML Models")
 st.caption("The prompt classifier: reads one prompt and says whether it is normal or which kind of attack it looks like.")
 

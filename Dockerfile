@@ -47,6 +47,8 @@ FROM base AS dashboard
 COPY requirements/constraints.txt ./requirements/constraints.txt
 RUN pip install streamlit pandas httpx Authlib -c requirements/constraints.txt
 COPY frontend/dashboard ./frontend/dashboard
+# The theme (colours, hidden Deploy button). Only config.toml is copied, never secrets.toml.
+COPY .streamlit/config.toml ./.streamlit/config.toml
 
 USER app
 ENV ENVIRONMENT=production \
@@ -56,4 +58,4 @@ HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=5 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=4)"]
 # First turn the AUTH_* environment variables into the secrets file Streamlit's sign-in reads (it writes nothing if they are not set,
 # and the dashboard then stays locked). Then start Streamlit, with its own usage statistics switched off like every other telemetry here.
-CMD ["sh", "-c", "python frontend/dashboard/auth_secrets.py --overwrite && exec python -m streamlit run frontend/dashboard/app.py --server.address=0.0.0.0 --server.port=8501 --server.headless=true --browser.gatherUsageStats=false"]
+CMD ["sh", "-c", "python frontend/dashboard/auth_secrets.py --overwrite && exec python -m streamlit run frontend/dashboard/Home.py --server.address=0.0.0.0 --server.port=8501 --server.headless=true --browser.gatherUsageStats=false"]

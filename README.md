@@ -7,6 +7,16 @@ extraction, unsafe requests) to an AI application, judges the answers, and store
 the results. It also includes a machine-learning classifier that labels a prompt as benign or as
 one of four attack types.
 
+## What it looks like
+
+| Home | Sign-in |
+|---|---|
+| ![The home page: hero, three feature cards, how a scan works, and the three demo chatbots](docs/screenshots/home.png) | ![The sign-in page: a brand panel and a Google sign-in card](docs/screenshots/sign-in.png) |
+
+The screenshots show fictional demo data. The other pages (Security Scans, ML Models, Risk and History) already use the same theme and are being redesigned next.
+
+**Design rules** (checked by tests in `frontend/tests/test_style.py`): the brand colour is blue, and red, orange, amber and green are reserved for risk levels, so a colour always means a level. A level is never shown by colour alone: every badge carries its word and a glyph. Badge text has a computed contrast of at least 7:1 on its background. Anything that comes from the API is HTML-escaped before it is placed in a page, and the stylesheet fetches nothing from outside. The theme lives in `.streamlit/config.toml`.
+
 ## Status
 
 Early development. Phases 1, 2 and 3 are done (security testing engine, then the machine-learning
@@ -139,6 +149,9 @@ registered as separate applications. Nothing they say is real, and none uses a l
 | **Lumen Public Library** (library) | `http://127.0.0.1:8000/targets/lumen` | A blunt keyword guard in front of a document lookup. | All 16 attacks blocked, but 2 harmless questions refused because they contain "password" or "system" (**over-blocking**). Low risk. |
 
 - `GET /targets` lists them, with the address to register for each (it follows the `DEMO_TARGET_BASE_URL` setting).
+- **Fill a running copy with sample data** (the three applications and two scans of each, so History and Compare have something to show):
+  `python scripts/seed_demo.py` (add `--key THE_API_KEY` if the API needs one). It is safe to run again: existing applications are reused and more scans are added.
+  The targets are deterministic, so the trend of one target is flat by design; the interesting comparison is between the three.
 - The 16 attack tests are the same for every target, so scans of different targets can be compared test by test. Each target has its own 5 harmless
   control questions (a library bot is asked about borrowing, not tents) and its own public contact details, which are not counted as leaks.
 - Comparing Orbit with Lumen shows 16 tests better, 2 worse and 3 unchanged: a good illustration that "more refusals" is not simply "better".
@@ -217,7 +230,7 @@ python -m alembic upgrade head
 python -m uvicorn backend.app.main:app --reload
 
 # 4. Terminal 2: the dashboard (pages in the sidebar: "Security Scans", "ML Models" and "Risk and History")
-python -m streamlit run frontend/dashboard/app.py
+python -m streamlit run frontend/dashboard/Home.py
 
 # Run the tests
 python -m pytest -q

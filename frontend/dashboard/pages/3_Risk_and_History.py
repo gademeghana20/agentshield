@@ -10,11 +10,13 @@ from login_gate import require_login
 import history_views as views
 import scan_views
 import streamlit as st
+import style
 
 API_BASE_URL = os.environ.get("API_BASE_URL", "http://127.0.0.1:8000")
 
 st.set_page_config(page_title="Risk and History - AgentShield", layout="wide")
 require_login()  # nothing below runs, and no API call is made, for anyone who may not see this page
+style.chrome()
 st.title("Risk and History")
 st.caption("How risky an application looked in its scans, how that moved over time, and what changed between two scans.")
 

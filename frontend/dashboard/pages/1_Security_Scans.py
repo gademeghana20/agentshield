@@ -9,11 +9,13 @@ import api_client
 from login_gate import require_login
 import scan_views as views
 import streamlit as st
+import style
 
 API_BASE_URL = os.environ.get("API_BASE_URL", "http://127.0.0.1:8000")
 
 st.set_page_config(page_title="Security Scans - AgentShield", layout="wide")
 require_login()  # nothing below runs, and no API call is made, for anyone who may not see this page
+style.chrome()
 st.title("Security Scans")
 st.caption("Send the security test library to an application and see how it responds.")
 

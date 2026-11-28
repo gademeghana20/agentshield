@@ -108,6 +108,11 @@ def list_applications(base_url: str, **kwargs) -> ApiResult:
     return _call("GET", base_url, "/applications", **kwargs)
 
 
+def list_demo_targets(base_url: str, **kwargs) -> ApiResult:
+    """The built-in demo targets and the address to register for each (GET /targets)."""
+    return _call("GET", base_url, "/targets", **kwargs)
+
+
 def register_application(base_url: str, name: str, target_url: str, **kwargs) -> ApiResult:
     return _call("POST", base_url, "/applications", json={"name": name, "base_url": target_url}, **kwargs)
 
