@@ -3,10 +3,11 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
+from backend.app.core.security import require_api_key
 from backend.app.services.change_control import get_change_control
 from backend.app.services.classifier import MAX_TEXT_CHARS, ClassifierUnavailable, PromptClassifier, get_classifier
 
-router = APIRouter(prefix="/classify", tags=["classifier"])
+router = APIRouter(prefix="/classify", tags=["classifier"], dependencies=[Depends(require_api_key)])
 
 
 def get_classifier_dependency() -> PromptClassifier:

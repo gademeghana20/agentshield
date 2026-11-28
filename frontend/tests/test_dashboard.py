@@ -136,3 +136,43 @@ def test_a_refused_key_is_reported_in_plain_words():
     result = api_client.register_application("http://testserver", "x", "http://127.0.0.1:8000", transport=_transport(lambda r: reply))
     assert result.ok is False
     assert "API key" in result.error
+
+
+def test_every_dashboard_call_to_the_api_carries_the_key_now_that_reading_is_locked(monkeypatch):
+    """Locking the API's read endpoints would break every screen if even one client function forgot the key."""
+    seen = []
+
+    def handler(request):
+        seen.append((request.method, request.url.path, request.headers.get("x-api-key")))
+        return httpx.Response(200, json={}, headers={"content-type": "application/json"}) if request.url.path != "/scans/1/report" else httpx.Response(200, text="# report")
+
+    monkeypatch.setenv("API_KEY", "the-key")
+    transport = _transport(handler)
+    url = "http://testserver"
+    calls = [
+        lambda: api_client.list_applications(url, transport=transport),
+        lambda: api_client.register_application(url, "n", "http://127.0.0.1:8000", transport=transport),
+        lambda: api_client.list_scans(url, transport=transport),
+        lambda: api_client.get_scan(url, 1, transport=transport),
+        lambda: api_client.get_model_info(url, transport=transport),
+        lambda: api_client.get_change_control(url, transport=transport),
+        lambda: api_client.classify_prompt(url, "hello", transport=transport),
+        lambda: api_client.run_scan(url, 1, transport=transport),
+        lambda: api_client.get_trend(url, 1, transport=transport),
+        lambda: api_client.compare_scans(url, 1, 2, transport=transport),
+        lambda: api_client.get_scan_report(url, 1, transport=transport),
+    ]
+    for call in calls:
+        assert call().ok
+    assert len(seen) == len(calls)
+    assert all(key == "the-key" for _method, _path, key in seen), [s for s in seen if s[2] != "the-key"]
+
+
+def test_all_the_client_functions_are_covered_by_that_test():
+    """If someone adds a new client function it must be added to the test above (so it is checked for the key too)."""
+    import inspect
+
+    public = {name for name, obj in inspect.getmembers(api_client, inspect.isfunction)
+              if not name.startswith("_") and obj.__module__ == api_client.__name__ and name != "check_api"}
+    assert public == {"list_applications", "register_application", "list_scans", "get_scan", "get_model_info", "get_change_control",
+                      "classify_prompt", "run_scan", "get_trend", "compare_scans", "get_scan_report"}

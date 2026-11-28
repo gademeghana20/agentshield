@@ -89,9 +89,10 @@ def test_running_a_scan_needs_the_key(client, key_required):
     assert client.post("/scans", json={"application_id": 1}, headers={"X-API-Key": "wrong"}).status_code == 401
 
 
-def test_reading_stays_open(client, key_required):
-    # only the actions that change things are protected; health and the model information stay readable
-    assert client.get("/classify/model").status_code != 401
+def test_reading_is_locked_too_but_health_stays_open(client, key_required):
+    # Task 40 first protected only the actions that change things; reading is locked as well now (see test_api_locked.py for the full list)
+    assert client.get("/classify/model").status_code == 401
+    assert client.get("/scans").status_code == 401
     assert client.get("/health").status_code != 401
 
 

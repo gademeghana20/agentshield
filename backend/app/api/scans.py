@@ -31,7 +31,7 @@ from target_app.profiles import profile_for_url
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/scans", tags=["scans"])
+router = APIRouter(prefix="/scans", tags=["scans"], dependencies=[Depends(require_api_key)])
 
 ConnectorFactory = Callable[[str], TargetConnector]
 
@@ -319,7 +319,7 @@ def scan_trend(application_id: int, limit: int = Query(20, ge=1, le=100), sessio
     return history.trend(list(scans))
 
 
-@router.post("", response_model=ScanDetail, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_api_key)])
+@router.post("", response_model=ScanDetail, status_code=status.HTTP_201_CREATED)
 def create_scan(
     payload: ScanCreate,
     session: Session = Depends(get_session),

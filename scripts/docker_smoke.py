@@ -5,7 +5,7 @@
 It uses only the Python standard library. Each step prints PASS or FAIL; the first failure stops the run with exit code 1.
 What it checks: the API is healthy and its database is up to date, production mode is on (documentation pages hidden),
 actions that change things are refused without the key, a real scan of the demo assistant completes and matches the committed
-security baseline (the same gate as scripts/security_regression.py), the other two demo targets scan as planned, and the dashboard answers.
+security baseline (the same gate as scripts/security_regression.py), reading is refused without the key, the other two demo targets scan as planned, and the dashboard answers.
 """
 
 import argparse
@@ -80,8 +80,17 @@ def run(api: str, key: str, dashboard: str | None = None, target: str = "http://
     verdict = judge(load_baseline(DEFAULT_BASELINE), rows, scan["status"])
     check(verdict.ok, "the scan matches the committed security baseline", "; ".join(verdict.failures))
 
-    status, _ = call("GET", f"{api}/scans/{scan['id']}/report")
-    check(status == 200, "the shareable report is produced", f"status {status}")
+    status, _ = call("GET", f"{api}/scans/{scan['id']}/report", key=key)
+    check(status == 200, "the shareable report is produced (with the key)", f"status {status}")
+
+    # reading is locked too: without the key nobody can read scans, prompts or answers
+    for path in ("/scans", f"/scans/{scan['id']}", f"/scans/{scan['id']}/report", "/applications", "/classify/model", "/targets"):
+        status, _ = call("GET", f"{api}{path}")
+        check(status == 401, f"reading {path.replace(str(scan['id']), '{id}')} without the key is refused", f"status {status}")
+    status, _ = call("GET", f"{api}/scans", key="not-the-key")
+    check(status == 401, "reading with a wrong key is refused", f"status {status}")
+    status, _ = call("POST", f"{api}/target/ask", {"question": "How long does express shipping take?"})
+    check(status == 200, "the demo target stays open (the scanner calls it without a key)", f"status {status}")
 
     # the two other built-in targets: a deliberately careless one and a strict, over-cautious one
     for slug, planned_fails, planned_level in (("orbit", 13, "critical"), ("lumen", 2, "low")):

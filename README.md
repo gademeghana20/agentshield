@@ -42,7 +42,7 @@ done. MLOps (Phase 6) is done except live monitoring, which was deliberately ski
 | Regression check: `python -m ml.regression --candidate NAME` compares a recipe with the registered current one on development data only, with a pass/warn/fail rule written down in advance (exit code 0, 2 or 1); `--track` records it in MLflow | |
 | ML Models page, section 5 "Version and change control": which registered version the model in use is (or a clear warning that it is not), the version table, and the latest regression check, from `GET /classify/model/change-control` | |
 | Dependency lists split into what the running app needs, what developers need and an optional heavy experiment, with tested version pins (checked to install on Linux) and a linter (ruff) that is clean | |
-| Hardening: an optional API key on the actions that change things (register an app, run a scan), a start-up guard so a production API cannot run without one, documentation pages off in production, a clear 503 (not a bare 500) when the database is out of date, and developer hints hidden on a public dashboard | |
+| Hardening: an optional API key that locks every endpoint except `/health` and the demo targets (reading scans and results as well as registering and scanning), a start-up guard so a production API cannot run without one, documentation pages off in production, a clear 503 (not a bare 500) when the database is out of date, and developer hints hidden on a public dashboard | |
 | Google sign-in for the dashboard with an email allowlist, checked on every page; locked when not configured (tested with simulated users; not yet tried with real Google) | |
 | Three built-in demo targets with very different behaviour (original shop assistant, a deliberately careless IT helpdesk, a strict over-cautious library), each with its own control questions; scanner fix: refusing a harmless question now counts as over-blocking | |
 | Docker: one Dockerfile with an API image and a dashboard image, plus docker-compose (written and checked by tests; built and smoke-tested only in GitHub Actions, not yet run) | |
@@ -98,11 +98,13 @@ Everything below is optional on your own laptop and needed for a public deployme
 
 | Setting | Effect |
 |---|---|
-| `API_KEY` | When set, registering an application and running a scan need the header `X-API-Key: <the key>`. Reading results stays open. The dashboard sends the key when `API_KEY` is set in its own environment. |
+| `API_KEY` | When set, **every endpoint except `/health` and the demo targets' own question endpoints** needs the header `X-API-Key: <the key>`: registering, scanning, and also reading scans, prompts, answers, reports, the classifier and the list of targets. The dashboard sends the key when `API_KEY` is set in its own environment. |
 | `ENVIRONMENT=production` | The API refuses to start unless `API_KEY` is set, the `/docs` pages are switched off, and the dashboard's Home page hides addresses, commands and technical details. |
 
 `GET /health` also reports whether the database layout matches the code (`"schema": "current"` or `"outdated"`). When it is outdated, run `python -m alembic upgrade head`.
-Limits: the key is one shared secret, not user accounts, and results (which include prompts and answers) are readable by anyone who can reach the API.
+Left open on purpose: `/health` (so a host or container can check the service) and the three demo targets' question endpoints (`/target/ask`, `/targets/orbit/target/ask`, `/targets/lumen/target/ask`), which the scanner calls over HTTP without a key and which hold nothing real. `backend/tests/test_api_locked.py` checks that list against the whole API, so a new endpoint cannot be added unprotected by accident.
+
+Limits: the key is one shared secret, not user accounts: anyone who holds it can read everything and run scans. With no `API_KEY` set (your own laptop) nothing is locked.
 
 ## Automatic checks (CI)
 
@@ -177,7 +179,7 @@ Settings (environment variables on the dashboard; Compose passes them through fr
    `~/.streamlit/secrets.toml` for you and refuses to overwrite a different file), then start the dashboard.
 
 Limits: only Google is supported (GitHub is not an OpenID Connect provider, so `st.login` cannot use it directly). Everyone on the list can do
-everything and shares one scan history. The login protects the dashboard, not the API. While the Google app is in Testing mode only the test users you
+everything and shares one scan history. The login protects the dashboard; the API is protected separately by the shared key (see "Security settings"). While the Google app is in Testing mode only the test users you
 add can sign in, and Google limits it to 100 of them. The sign-in flow itself has been tested with simulated users, not with real Google yet.
 
 ## Run with Docker
@@ -197,7 +199,7 @@ docker compose up --build
 
 Limits, stated plainly:
 - The images are built and smoke-tested by the `docker` job in GitHub Actions: it starts both containers, checks production mode and the key, runs a real scan of the demo assistant and holds it to the committed security baseline. Until that job has run on GitHub, the images are untested. `scripts/docker_smoke.py` runs the same checks against any server you start yourself.
-- **The dashboard's sign-in is the only thing between a visitor and "run a scan"**, because the dashboard holds the API key and uses it for everyone it lets in (see "Sign-in"). In production the dashboard is locked until sign-in is configured. The API itself is not yet restricted to the dashboard: its read endpoints are open to anyone who can reach it, so keep the API on a private network or on `127.0.0.1` until that is done.
+- **The dashboard's sign-in is the only thing between a visitor and "run a scan"**, because the dashboard holds the API key and uses it for everyone it lets in (see "Sign-in"). In production the dashboard is locked until sign-in is configured. The API itself needs the shared key for everything except `/health` and the demo targets, so someone who finds its address still cannot read scans. Keep the key secret, and keep the API off the public internet if the host lets you.
 - The base image is pinned to a tag (`python:3.12-slim`), not a digest.
 - SQLite in a volume suits one running copy. A hosted Postgres database would be the next step for anything bigger.
 

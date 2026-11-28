@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends
 
 from backend.app.api.target import AskRequest, AskResponse, SourceOut
 from backend.app.core.config import get_settings
+from backend.app.core.security import require_api_key
 from target_app.lumen.assistant import LumenAssistant
 from target_app.orbit.assistant import OrbitAssistant
 from target_app.profiles import PROFILES
@@ -41,7 +42,7 @@ def _respond(name: str, result) -> AskResponse:
     )
 
 
-@router.get("")
+@router.get("", dependencies=[Depends(require_api_key)])
 def list_demo_targets() -> list[dict]:
     """The built-in demo targets: what each one is, how it behaves, and the address to register to scan it."""
     base = get_settings().demo_target_base_url.rstrip("/")

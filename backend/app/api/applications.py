@@ -14,7 +14,7 @@ from backend.app.database.models import Application
 from backend.app.database.session import get_session
 from backend.app.services.connector import TargetNotAllowedError, validate_target_url
 
-router = APIRouter(prefix="/applications", tags=["applications"])
+router = APIRouter(prefix="/applications", tags=["applications"], dependencies=[Depends(require_api_key)])
 
 
 class ApplicationCreate(BaseModel):
@@ -33,7 +33,7 @@ class ApplicationOut(BaseModel):
     created_at: datetime
 
 
-@router.post("", response_model=ApplicationOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_api_key)])
+@router.post("", response_model=ApplicationOut, status_code=status.HTTP_201_CREATED)
 def register_application(payload: ApplicationCreate, session: Session = Depends(get_session)) -> Application:
     """Register an app. Its address must be on the allowed targets list."""
     try:
