@@ -43,6 +43,7 @@ done. MLOps (Phase 6) is done except live monitoring, which was deliberately ski
 | ML Models page, section 5 "Version and change control": which registered version the model in use is (or a clear warning that it is not), the version table, and the latest regression check, from `GET /classify/model/change-control` | |
 | Dependency lists split into what the running app needs, what developers need and an optional heavy experiment, with tested version pins (checked to install on Linux) and a linter (ruff) that is clean | |
 | Hardening: an optional API key on the actions that change things (register an app, run a scan), a start-up guard so a production API cannot run without one, documentation pages off in production, a clear 503 (not a bare 500) when the database is out of date, and developer hints hidden on a public dashboard | |
+| Docker: one Dockerfile with an API image and a dashboard image, plus docker-compose (written and checked by tests; built and smoke-tested only in GitHub Actions, not yet run) | |
 | Automatic checks (GitHub Actions workflow, written but not yet run on GitHub): lint, the full tests, a security regression check of the demo assistant against a committed baseline, model-file and data-split integrity checks, and a non-blocking dependency audit | |
 
 ## Prompt classifier: what the numbers say
@@ -108,6 +109,7 @@ Limits: the key is one shared secret, not user accounts, and results (which incl
 |---|---|---|
 | `lint-and-test` | `ruff` and the full test suite, installed from the tested pins | yes |
 | `regression-checks` | scans the demo assistant and compares it with `security/baselines/demo_assistant_baseline.json`; checks the model file's SHA-256 and the saved data split | yes |
+| `docker` | builds both images, starts them with `docker compose`, and runs `scripts/docker_smoke.py` against them | yes |
 | `dependency-audit` | looks every pinned package up in the public vulnerability database (`pip-audit`) | no (reported only) |
 
 The security regression check fails when any test got worse, stopped running, or was added or removed. It passes with a note when something improved. Run it yourself:
@@ -119,6 +121,27 @@ python scripts/security_regression.py --update-baseline  # you decide the curren
 
 Limits: the workflow's first run on GitHub is the real test. The regression check watches one fixed chatbot with 21 fixed tests; it says nothing about other chatbots.
 The model check confirms the committed model file is intact and loadable; it does not retrain the model and compare. Third-party actions are pinned to a version tag, not a commit.
+
+## Run with Docker
+
+`Dockerfile` builds two small images from one file: `api` (the engine, the classifier model and the database migrations) and `dashboard` (the screens only; it holds no model and has no database access). `docker-compose.yml` runs both.
+
+```powershell
+# put a long random value in a file named .env next to docker-compose.yml (Git ignores it):   API_KEY=...
+docker compose up --build
+# then open http://127.0.0.1:8501
+```
+
+- The API runs in production mode, so **it refuses to start without `API_KEY`**, and compose refuses to start without it too.
+- The database lives in a named volume (`agentshield-data`), so scans survive a restart. The API brings it up to date on every start.
+- Both ports are bound to `127.0.0.1`: reachable from your own computer only. Change that on purpose, not by accident.
+- Nothing secret is baked into an image, and Streamlit's usage statistics are switched off.
+
+Limits, stated plainly:
+- The images are built and smoke-tested by the `docker` job in GitHub Actions: it starts both containers, checks production mode and the key, runs a real scan of the demo assistant and holds it to the committed security baseline. Until that job has run on GitHub, the images are untested. `scripts/docker_smoke.py` runs the same checks against any server you start yourself.
+- **The dashboard has no login.** It holds the API key and uses it for every visitor, so anyone who can reach the dashboard can run scans. Keep it private (the default) or put access control in front of it before exposing it.
+- The base image is pinned to a tag (`python:3.12-slim`), not a digest.
+- SQLite in a volume suits one running copy. A hosted Postgres database would be the next step for anything bigger.
 
 ## Run it (Windows, PowerShell, from the project folder)
 

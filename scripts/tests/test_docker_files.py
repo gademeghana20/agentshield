@@ -1,0 +1,189 @@
+"""Docker is not installed on this machine, so check what can be checked without it: the Dockerfile, .dockerignore and
+docker-compose.yml are consistent with the repository and with each other. The real build runs in GitHub Actions."""
+
+import fnmatch
+import json
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def read(name: str) -> str:
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
+def stages() -> dict[str, list[str]]:
+    """Dockerfile instructions per stage name (continuation lines joined, comments dropped)."""
+    text = read("Dockerfile").replace("\\\n", " ")
+    result, current = {}, None
+    for line in text.splitlines():
+        m = re.match(r"FROM\s+(\S+)\s+AS\s+(\w+)", line)
+        if m:
+            current = m.group(2)
+            result[current] = [f"FROM {m.group(1)}"]
+        elif current and line.strip() and not line.strip().startswith("#"):
+            result[current].append(line.strip())
+    return result
+
+
+def instructions(stage: str, keyword: str) -> list[str]:
+    inherited = stages()["base"] if stage != "base" else []
+    return [line.split(None, 1)[1] for line in inherited + stages()[stage] if line.split(None, 1)[0] == keyword]
+
+
+def copy_sources(stage: str) -> list[str]:
+    return [line.split()[0] for line in instructions(stage, "COPY")]
+
+
+def ignore_patterns() -> list[str]:
+    return [line.strip() for line in read(".dockerignore").splitlines() if line.strip() and not line.startswith(("#", "!"))]
+
+
+def ignored(path: str) -> bool:
+    """Whether .dockerignore would drop this path (a simple reading: the path or a parent matches, or a glob matches)."""
+    parts = path.split("/")
+    for pattern in ignore_patterns():
+        pattern = pattern.rstrip("/")
+        for i in range(1, len(parts) + 1):
+            candidate = "/".join(parts[:i])
+            if fnmatch.fnmatch(candidate, pattern) or (pattern.startswith("**/") and fnmatch.fnmatch(parts[i - 1], pattern[3:])):
+                return True
+    return False
+
+
+# ---- the Dockerfile -----------------------------------------------------------------------------------------
+
+def test_there_are_two_targets_built_from_one_pinned_base():
+    assert set(stages()) == {"base", "api", "dashboard"}
+    assert stages()["base"][0] == "FROM python:3.12-slim"  # a tag, never `latest`
+
+
+@pytest.mark.parametrize("stage", ["api", "dashboard"])
+def test_each_image_runs_as_an_ordinary_user_with_a_health_check_and_a_command(stage):
+    assert "app" in instructions(stage, "USER")
+    assert instructions(stage, "HEALTHCHECK")
+    assert instructions(stage, "CMD")
+    last_user = [line for line in stages()[stage] if line.startswith(("USER", "CMD"))]
+    assert last_user[0].startswith("USER"), "switch to the ordinary user before the command"
+
+
+@pytest.mark.parametrize("stage", ["api", "dashboard"])
+def test_everything_copied_into_an_image_exists_and_is_not_thrown_away_by_dockerignore(stage):
+    for source in copy_sources(stage):
+        assert (ROOT / source).exists(), source
+        assert not ignored(source), f"{source} is copied but .dockerignore drops it"
+
+
+def test_the_api_image_carries_every_folder_the_running_api_imports():
+    needed = set()
+    for folder in ("backend", "genai", "ml", "security", "target_app"):
+        for path in (ROOT / folder).rglob("*.py"):
+            if "tests" in path.parts or "__pycache__" in path.parts:
+                continue
+            needed.update(re.findall(r"^\s*(?:from|import)\s+(backend|genai|ml|security|target_app)\b", path.read_text(encoding="utf-8"), re.M))
+    assert needed <= set(copy_sources("api")), needed - set(copy_sources("api"))
+    for source in ("alembic.ini", "migrations", "requirements.txt", "requirements"):
+        assert source in copy_sources("api")
+
+
+def test_the_model_and_the_knowledge_base_survive_dockerignore():
+    for path in ("ml/models/prompt_classifier_v1/model.joblib", "ml/models/prompt_classifier_v1/manifest.json",
+                 "ml/models/test_evaluations.json", "target_app/knowledge_base", "security/test_cases", "migrations/env.py",
+                 "backend/app/main.py"):
+        assert (ROOT / path).exists(), path
+        assert not ignored(path), path
+
+
+def test_the_dashboard_image_holds_only_the_screens_and_the_dashboard_needs_nothing_else():
+    assert copy_sources("dashboard") == ["requirements/constraints.txt", "frontend/dashboard"]
+    for path in (ROOT / "frontend" / "dashboard").rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        assert not re.search(r"^\s*(?:from|import)\s+(backend|genai|ml|security|target_app)\b", text, re.M), path
+
+
+def test_packages_are_installed_at_the_tested_versions():
+    assert any("-r requirements.txt" in run for run in instructions("api", "RUN"))
+    root_requirements = read("requirements.txt")
+    assert "-c requirements/constraints.txt" in root_requirements and "-r requirements/app.in" in root_requirements
+    dashboard_install = [run for run in instructions("dashboard", "RUN") if "pip install" in run]
+    assert dashboard_install and "-c requirements/constraints.txt" in dashboard_install[0]
+
+
+def test_the_dashboard_packages_are_all_in_the_app_requirements():
+    installed = {"streamlit", "pandas", "httpx"}
+    assert installed <= set(re.findall(r"^([A-Za-z0-9_.\[\]-]+)", read("requirements/app.in"), re.M))
+
+
+def test_the_api_starts_in_production_mode_after_bringing_the_database_up_to_date():
+    command = json.loads(re.search(r"^CMD (\[.*\])$", "\n".join(stages()["api"]), re.M).group(1))
+    assert command[:2] == ["sh", "-c"]
+    assert command[2].index("alembic upgrade head") < command[2].index("uvicorn")
+    assert "exec" in command[2] and "--host 0.0.0.0" in command[2]
+    env = " ".join(instructions("api", "ENV"))
+    assert "ENVIRONMENT=production" in env and "DATABASE_URL=sqlite:////data/" in env
+
+
+def test_streamlit_usage_statistics_are_switched_off():
+    assert "--browser.gatherUsageStats=false" in " ".join(instructions("dashboard", "CMD"))
+
+
+def test_no_secret_is_baked_into_the_image():
+    code = [line for line in read("Dockerfile").splitlines() if line.strip() and not line.lstrip().startswith("#")]  # comments may mention API_KEY
+    text = "\n".join(code)
+    assert "API_KEY" not in text and "ANTHROPIC" not in text
+    assert not re.search(r"^ARG ", text, re.M)
+    assert not any(line.split()[0] == "COPY" and ".env" in line for line in code)
+
+
+# ---- .dockerignore --------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("path", [".env", ".env.local", ".git/config", ".venv/Scripts/python.exe", ".mlflow/x", "agentshield_dev.db",
+                                  "backend/tests/test_scans.py", "ml/tests/test_split.py", "backend/app/__pycache__/main.pyc"])
+def test_secrets_local_data_and_tests_stay_out_of_the_images(path):
+    assert ignored(path), path
+
+
+def test_the_example_env_file_is_not_a_secret_and_stays_available():
+    assert "!.env.example" in read(".dockerignore")
+
+
+# ---- docker-compose.yml ---------------------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def compose():
+    return yaml.safe_load(read("docker-compose.yml"))
+
+
+def test_compose_builds_the_targets_the_dockerfile_defines(compose):
+    assert set(compose["services"]) == {"api", "dashboard"}
+    for name, service in compose["services"].items():
+        assert service["build"]["target"] == name
+        assert name in stages()
+
+
+def test_compose_refuses_to_start_without_an_api_key(compose):
+    for service in compose["services"].values():
+        assert service["environment"]["API_KEY"].startswith("${API_KEY:?")
+        assert service["environment"]["ENVIRONMENT"] == "production"
+
+
+def test_ports_are_reachable_from_this_computer_only(compose):
+    for service in compose["services"].values():
+        assert all(port.startswith("127.0.0.1:") for port in service["ports"])
+
+
+def test_the_database_is_kept_in_a_named_volume(compose):
+    api = compose["services"]["api"]
+    assert "agentshield-data:/data" in api["volumes"]
+    assert api["environment"]["DATABASE_URL"].startswith("sqlite:////data/")
+    assert "agentshield-data" in compose["volumes"]
+
+
+def test_the_dashboard_waits_for_a_healthy_api_and_finds_it_by_service_name(compose):
+    dashboard = compose["services"]["dashboard"]
+    assert dashboard["depends_on"]["api"]["condition"] == "service_healthy"
+    assert dashboard["environment"]["API_BASE_URL"] == "http://api:8000"

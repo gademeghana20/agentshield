@@ -1,0 +1,32 @@
+# Keep the build context small and keep secrets and local data out of the images.
+
+# secrets and local settings
+.env
+.env.*
+!.env.example
+
+# version control, editors, CI
+.git
+.gitattributes
+.githooks
+.github
+.vscode
+
+# local environments, caches, databases and experiment stores
+.venv
+.mlflow
+.pytest_cache
+.ruff_cache
+**/__pycache__
+**/*.pyc
+*.db
+*.sqlite3
+
+# not needed to run the app
+**/tests
+docs
+datasets
+scripts
+README.md
+Dockerfile
+docker-compose.yml

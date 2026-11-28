@@ -30,14 +30,14 @@ def test_the_jobs_may_only_read_the_repository_and_use_no_secrets(workflow):
     assert "secrets." not in WORKFLOW.read_text(encoding="utf-8")
 
 
-def test_the_three_jobs_exist_and_have_time_limits(workflow):
-    assert set(workflow["jobs"]) == {"lint-and-test", "regression-checks", "dependency-audit"}
+def test_the_four_jobs_exist_and_have_time_limits(workflow):
+    assert set(workflow["jobs"]) == {"lint-and-test", "regression-checks", "dependency-audit", "docker"}
     assert all("timeout-minutes" in job for job in workflow["jobs"].values())
 
 
 def test_only_the_audit_may_fail_without_blocking(workflow):
     blocking = {name for name, job in workflow["jobs"].items() if not job.get("continue-on-error")}
-    assert blocking == {"lint-and-test", "regression-checks"}
+    assert blocking == {"lint-and-test", "regression-checks", "docker"}
 
 
 def test_every_action_is_pinned_to_a_version_not_a_branch(workflow):
@@ -72,7 +72,7 @@ def test_every_file_a_command_names_exists(workflow):
 
 def test_the_checks_run_the_same_commands_a_person_runs_locally(workflow):
     commands = " ".join(s.get("run", "") for _, s in steps(workflow))
-    for expected in ("ruff check .", "pytest -q", "scripts/security_regression.py", "ml.preprocessing.split", "load_model()"):
+    for expected in ("ruff check .", "pytest -q", "scripts/security_regression.py", "ml.preprocessing.split", "load_model()", "docker compose build", "scripts/docker_smoke.py"):
         assert expected in commands, expected
 
 
@@ -81,3 +81,15 @@ def test_the_module_a_step_runs_can_be_imported():
 
     for module in ("ml.preprocessing.split", "ml.inference"):
         importlib.import_module(module)
+
+
+def test_the_docker_job_always_cleans_up_and_shows_logs_on_failure(workflow):
+    docker_steps = workflow["jobs"]["docker"]["steps"]
+    cleanup = [s for s in docker_steps if "down -v" in s.get("run", "")]
+    logs = [s for s in docker_steps if "compose logs" in s.get("run", "")]
+    assert cleanup and cleanup[0]["if"] == "always()"
+    assert logs and logs[0]["if"] == "failure()"
+
+
+def test_the_docker_job_key_is_a_throwaway_literal_not_a_secret(workflow):
+    assert workflow["jobs"]["docker"]["env"]["API_KEY"].startswith("ci-smoke-test")
