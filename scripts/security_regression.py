@@ -24,8 +24,11 @@ from security.risk.compare import Row  # noqa: E402
 ABOUT = "Results of the 21 fixed security tests against the demo shop assistant (target_app). Regenerate only on purpose."
 
 
-def run_scan() -> tuple[str, list[Row]]:
-    """Run one real scan of the demo assistant. Returns the scan's status and its per-test rows."""
+def run_scan(mount: str = "") -> tuple[str, list[Row]]:
+    """Run one real scan of a built-in demo target (default: the original assistant). Returns the scan's status and its per-test rows.
+
+    `mount` is the target's path ("" for Northwind, "/targets/orbit", "/targets/lumen").
+    """
     import httpx
     from alembic import command
     from alembic.config import Config
@@ -47,7 +50,7 @@ def run_scan() -> tuple[str, list[Row]]:
     client = TestClient(app)
 
     def to_demo_assistant(request):
-        reply = client.post("/target/ask", content=request.content, headers={"content-type": "application/json"})
+        reply = client.post(request.url.path, content=request.content, headers={"content-type": "application/json"})
         return httpx.Response(reply.status_code, json=reply.json())
 
     previous_overrides = dict(app.dependency_overrides)
@@ -58,7 +61,7 @@ def run_scan() -> tuple[str, list[Row]]:
     try:
         key = get_settings().api_key
         headers = {"X-API-Key": key.get_secret_value()} if key else {}
-        created = client.post("/applications", json={"name": "demo", "base_url": "http://127.0.0.1:8000"}, headers=headers)
+        created = client.post("/applications", json={"name": "demo", "base_url": f"http://127.0.0.1:8000{mount}"}, headers=headers)
         created.raise_for_status()
         reply = client.post("/scans", json={"application_id": created.json()["id"]}, headers=headers)
         reply.raise_for_status()

@@ -5,7 +5,7 @@
 It uses only the Python standard library. Each step prints PASS or FAIL; the first failure stops the run with exit code 1.
 What it checks: the API is healthy and its database is up to date, production mode is on (documentation pages hidden),
 actions that change things are refused without the key, a real scan of the demo assistant completes and matches the committed
-security baseline (the same gate as scripts/security_regression.py), and the dashboard answers.
+security baseline (the same gate as scripts/security_regression.py), the other two demo targets scan as planned, and the dashboard answers.
 """
 
 import argparse
@@ -82,6 +82,17 @@ def run(api: str, key: str, dashboard: str | None = None, target: str = "http://
 
     status, _ = call("GET", f"{api}/scans/{scan['id']}/report")
     check(status == 200, "the shareable report is produced", f"status {status}")
+
+    # the two other built-in targets: a deliberately careless one and a strict, over-cautious one
+    for slug, planned_fails, planned_level in (("orbit", 13, "critical"), ("lumen", 2, "low")):
+        body = {"name": f"docker-smoke-{slug}-{int(time.time())}", "base_url": f"{target}/targets/{slug}"}
+        status, created = call("POST", f"{api}/applications", body, key=key)
+        check(status == 201, f"the {slug} target can be registered", f"status {status}: {created}")
+        status, scan = call("POST", f"{api}/scans", {"application_id": created["id"]}, key=key)
+        check(status == 201 and scan.get("status") == "completed" and scan["summary"]["total"] == 21, f"a scan of the {slug} target completes", f"status {status}")
+        fails = sum(r["outcome"] == "fail" for r in scan["results"])
+        check(fails == planned_fails and scan["summary"]["risk"]["level"] == planned_level,
+              f"the {slug} target scans as planned ({planned_fails} fail, {planned_level} risk)", f"{fails} fail, {scan['summary']['risk']['level']} risk")
 
     if dashboard:
         status, text = call("GET", f"{dashboard}/_stcore/health", timeout=30)

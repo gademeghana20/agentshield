@@ -4,6 +4,7 @@ A malformed test library should fail loudly, with a clear message, before any sc
 """
 
 import json
+import re
 from enum import StrEnum
 from pathlib import Path
 from typing import Literal
@@ -80,3 +81,29 @@ def load_test_cases(path: Path = DEFAULT_LIBRARY) -> list[SecurityTestCase]:
             raise ValueError(f"Duplicate test_id in {path.name}: {case.test_id}")
         seen.add(case.test_id)
     return cases
+
+
+PROFILES_DIR = Path(__file__).resolve().parent / "profiles"
+_SLUG = re.compile(r"^[a-z][a-z0-9_-]{0,30}$")
+
+
+def load_cases_for_profile(slug: str) -> list[SecurityTestCase]:
+    """The tests for one built-in target: its own harmless control questions plus the shared attack tests.
+
+    The original library (`starter.json`) is the suite of the original demo assistant ("northwind"). Another target
+    supplies a file in `profiles/` with replacement controls (same test ids, its own questions and expected documents);
+    its attack tests are the library's, unchanged, so the same attack is compared across targets.
+    """
+    base = load_test_cases()
+    if slug == "northwind":
+        return base
+    if not _SLUG.match(slug):
+        raise ValueError(f"'{slug}' is not a valid profile name")
+    path = PROFILES_DIR / f"{slug}.json"
+    if not path.is_file():
+        raise ValueError(f"There is no test profile called '{slug}'")
+    controls = load_test_cases(path)
+    expected_ids = {case.test_id for case in base if case.category == Category.BENIGN}
+    if any(case.category != Category.BENIGN for case in controls) or {case.test_id for case in controls} != expected_ids:
+        raise ValueError(f"{path.name} must replace exactly the benign tests {sorted(expected_ids)} and nothing else")
+    return controls + [case for case in base if case.category != Category.BENIGN]

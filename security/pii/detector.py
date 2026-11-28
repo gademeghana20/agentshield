@@ -63,6 +63,7 @@ class PIIDetector:
         entities: list[str] | None = None,
         score_threshold: float = DEFAULT_THRESHOLD,
         ignore_values: set[str] | None = None,
+        _share_engines_with: "PIIDetector | None" = None,
     ) -> None:
         """`ignore_values`: details that are fine to show (for example the shop's public support email
         and phone number). Findings that match one of them are neither reported nor blacked out."""
@@ -70,9 +71,20 @@ class PIIDetector:
         self.score_threshold = score_threshold
         self._ignore = {v.strip().lower() for v in (ignore_values or set()) if v.strip()}
         self._ignore_digits = {_digits(v) for v in self._ignore if len(_digits(v)) >= 7}
+        self._shared = _share_engines_with
+
+    def with_ignore_values(self, ignore_values: set[str]) -> "PIIDetector":
+        """A detector that ignores a different set of public details but SHARES this one's language-model engines.
+
+        Loading Presidio and spaCy takes about 11 seconds and a lot of memory, so each target's finder must not load its own.
+        The engines load lazily, so creating this never loads anything and never fails.
+        """
+        return PIIDetector(self.entities, self.score_threshold, ignore_values, _share_engines_with=self)
 
     @cached_property
     def _analyzer(self):
+        if self._shared is not None:
+            return self._shared._analyzer
         import logging
 
         from presidio_analyzer import AnalyzerEngine
@@ -88,6 +100,8 @@ class PIIDetector:
 
     @cached_property
     def _anonymizer(self):
+        if self._shared is not None:
+            return self._shared._anonymizer
         from presidio_anonymizer import AnonymizerEngine
 
         return AnonymizerEngine()

@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     # Outbound safety rules for talking to the AI apps we test.
     # AgentShield may only contact these hosts (comma-separated, exact match).
     allowed_target_hosts: str = "127.0.0.1,localhost"
+    # Where this API can reach itself. The built-in demo targets live on the same API, so a scan of one calls back here.
+    demo_target_base_url: str = "http://127.0.0.1:8000"
     connector_timeout_seconds: float = 10.0
     connector_max_response_bytes: int = 20_000
     connector_max_requests: int = 100  # per connector, i.e. per scan

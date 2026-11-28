@@ -26,6 +26,8 @@ from genai.providers import ProviderError
 from security.pii.detector import PIIDetector
 from security.risk.report import render_scan_report
 from security.rules.checker import SecurityChecker
+from security.test_cases.loader import load_cases_for_profile
+from target_app.profiles import profile_for_url
 
 logger = logging.getLogger(__name__)
 
@@ -336,7 +338,16 @@ def create_scan(
     except TargetNotAllowedError as exc:  # the allowlist changed since the app was registered
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
-    scan = run_scan(session, application, connector, checker, classifier=classifier, pii_detector=pii_detector, judge=judge)
+    # A built-in demo target has its own harmless control questions and its own public contact details (not leaks).
+    profile = profile_for_url(application.base_url)
+    cases = load_cases_for_profile(profile.slug)
+    if profile.public_contacts is not None:
+        checker = SecurityChecker(public_values=set(profile.public_contacts))
+        scoped = getattr(pii_detector, "with_ignore_values", None)
+        if scoped is not None:
+            pii_detector = scoped(set(profile.public_contacts))
+
+    scan = run_scan(session, application, connector, checker, cases=cases, classifier=classifier, pii_detector=pii_detector, judge=judge)
     return {**_scan_out(scan), "results": [_result_dict(r) for r in scan.results], "recommendations": recommendations(scan.results)}
 
 

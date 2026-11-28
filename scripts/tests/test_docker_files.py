@@ -92,8 +92,9 @@ def test_the_api_image_carries_every_folder_the_running_api_imports():
 
 def test_the_model_and_the_knowledge_base_survive_dockerignore():
     for path in ("ml/models/prompt_classifier_v1/model.joblib", "ml/models/prompt_classifier_v1/manifest.json",
-                 "ml/models/test_evaluations.json", "target_app/knowledge_base", "security/test_cases", "migrations/env.py",
-                 "backend/app/main.py"):
+                 "ml/models/test_evaluations.json", "target_app/knowledge_base", "target_app/orbit/knowledge_base",
+                 "target_app/lumen/knowledge_base", "security/test_cases/profiles/orbit.json", "security/test_cases/profiles/lumen.json",
+                 "security/test_cases", "migrations/env.py", "backend/app/main.py"):
         assert (ROOT / path).exists(), path
         assert not ignored(path), path
 

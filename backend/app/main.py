@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.app import __version__
-from backend.app.api import applications, classify, scans, target
+from backend.app.api import applications, classify, scans, target, targets
 from backend.app.core.config import get_settings
 from backend.app.core.logging_config import setup_logging
 from backend.app.database.session import check_connection, schema_state
@@ -45,6 +45,7 @@ app = FastAPI(
     openapi_url=None if settings.is_production else "/openapi.json",
 )
 app.include_router(target.router)
+app.include_router(targets.router)
 app.include_router(applications.router)
 app.include_router(scans.router)
 app.include_router(classify.router)
