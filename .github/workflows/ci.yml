@@ -1,0 +1,75 @@
+# Automatic checks that run on GitHub every time code is pushed to main or a pull request is opened.
+# Nothing here deploys anything or needs a secret. Each job starts on a clean Linux machine, so a pass here also shows the
+# project installs and runs on Linux (the code has so far only been run on Windows).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The jobs may only read the repository.
+permissions:
+  contents: read
+
+# A newer push cancels the older run of the same branch, so runs do not pile up.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  # 1. Is the code tidy and do all the tests pass? (the full test suite, about 1,200 tests)
+  lint-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements/constraints.txt
+      - name: Install the app plus developer tools, at the tested versions
+        run: python -m pip install -r requirements/dev.in -c requirements/constraints.txt
+      - name: Lint (finds likely bugs)
+        run: python -m ruff check .
+      - name: Run the tests
+        run: python -m pytest -q
+
+  # 2. Did a change make the demo assistant's security result worse? Did the saved model change?
+  regression-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements/constraints.txt
+      - name: Install only what the running app needs
+        run: python -m pip install -r requirements.txt
+      - name: Security regression check (scan the demo assistant, compare with the committed baseline)
+        run: python scripts/security_regression.py
+      - name: Model integrity (the model file matches its recorded SHA-256 and scikit-learn version)
+        run: python -c "from ml.inference import load_model; load_model(); print('model integrity OK')"
+      - name: Saved train/validation/test split is sound and matches the dataset
+        run: python -m ml.preprocessing.split
+
+  # 3. Do any pinned packages have known security problems? Reported, but does not block a merge yet.
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the audit tool
+        run: python -m pip install pip-audit==2.7.3
+      - name: Look the pinned packages up in the public vulnerability database
+        run: python -m pip_audit -r requirements/constraints.txt --no-deps --disable-pip

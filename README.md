@@ -43,6 +43,7 @@ done. MLOps (Phase 6) is done except live monitoring, which was deliberately ski
 | ML Models page, section 5 "Version and change control": which registered version the model in use is (or a clear warning that it is not), the version table, and the latest regression check, from `GET /classify/model/change-control` | |
 | Dependency lists split into what the running app needs, what developers need and an optional heavy experiment, with tested version pins (checked to install on Linux) and a linter (ruff) that is clean | |
 | Hardening: an optional API key on the actions that change things (register an app, run a scan), a start-up guard so a production API cannot run without one, documentation pages off in production, a clear 503 (not a bare 500) when the database is out of date, and developer hints hidden on a public dashboard | |
+| Automatic checks (GitHub Actions workflow, written but not yet run on GitHub): lint, the full tests, a security regression check of the demo assistant against a committed baseline, model-file and data-split integrity checks, and a non-blocking dependency audit | |
 
 ## Prompt classifier: what the numbers say
 
@@ -98,6 +99,26 @@ Everything below is optional on your own laptop and needed for a public deployme
 
 `GET /health` also reports whether the database layout matches the code (`"schema": "current"` or `"outdated"`). When it is outdated, run `python -m alembic upgrade head`.
 Limits: the key is one shared secret, not user accounts, and results (which include prompts and answers) are readable by anyone who can reach the API.
+
+## Automatic checks (CI)
+
+`.github/workflows/ci.yml` runs on GitHub for every push to `main` and every pull request, on a clean Linux machine. It never deploys and needs no secret.
+
+| Job | What it does | Blocks a merge? |
+|---|---|---|
+| `lint-and-test` | `ruff` and the full test suite, installed from the tested pins | yes |
+| `regression-checks` | scans the demo assistant and compares it with `security/baselines/demo_assistant_baseline.json`; checks the model file's SHA-256 and the saved data split | yes |
+| `dependency-audit` | looks every pinned package up in the public vulnerability database (`pip-audit`) | no (reported only) |
+
+The security regression check fails when any test got worse, stopped running, or was added or removed. It passes with a note when something improved. Run it yourself:
+
+```powershell
+python scripts/security_regression.py                    # exit 0 = no test got worse, 1 = a regression
+python scripts/security_regression.py --update-baseline  # you decide the current result is the new normal (then commit the file)
+```
+
+Limits: the workflow's first run on GitHub is the real test. The regression check watches one fixed chatbot with 21 fixed tests; it says nothing about other chatbots.
+The model check confirms the committed model file is intact and loadable; it does not retrain the model and compare. Third-party actions are pinned to a version tag, not a commit.
 
 ## Run it (Windows, PowerShell, from the project folder)
 
