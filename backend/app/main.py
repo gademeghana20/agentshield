@@ -30,12 +30,19 @@ settings.check_production_ready()  # a public API without an API key must not st
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """When the API really starts (not in plain tests), load the slow models in the background, and fill a fresh demo site if asked."""
-    if settings.warm_up_models:
-        threading.Thread(target=warm_up_pii_detector, name="pii-warm-up", daemon=True).start()
-    if settings.seed_demo_data:
-        # waits until this API is serving (the scans call the demo chatbots over HTTP), then adds and scans what is missing
-        threading.Thread(target=demo.seed_when_ready, args=(scans.scan_for_demo_seed,), name="demo-data", daemon=True).start()
+    threading.Thread(target=start_up_jobs, name="start-up", daemon=True).start()
     yield
+
+
+def start_up_jobs() -> None:
+    """One after the other, never at the same time: two heavy jobs at once do not fit in a 512 MB host.
+    1. load the personal-data finder (so the first scan does not wait for it);
+    2. if asked, fill a fresh demo site: wait until this API is serving (the scans call the demo chatbots over HTTP), then add and
+       scan what is missing."""
+    if settings.warm_up_models:
+        warm_up_pii_detector()
+    if settings.seed_demo_data:
+        demo.seed_when_ready(scans.scan_for_demo_seed)
 
 
 # In production the interactive documentation pages are switched off: they list every address for strangers.

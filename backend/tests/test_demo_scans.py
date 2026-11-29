@@ -1,6 +1,7 @@
 """Demo visitors: the read-only key may scan the three built-in demo chatbots and nothing else; their old scans are pruned; and a fresh
 demo site fills itself once at start-up."""
 
+import time
 from pathlib import Path
 
 import httpx
@@ -246,6 +247,21 @@ def test_waiting_for_the_api_gives_up_after_the_timeout():
         raise httpx.ConnectError("refused")
 
     assert demo.wait_until_serving(DEMO_BASE, timeout_s=0, interval_s=0, transport=httpx.MockTransport(refuse)) is False
+
+
+@pytest.mark.parametrize("warm, seed, expected", [(True, True, ["warm", "seed"]), (True, False, ["warm"]), (False, True, ["seed"]),
+                                                  (False, False, [])])
+def test_the_start_up_jobs_run_one_after_the_other(monkeypatch, warm, seed, expected):
+    """Never at the same time: the warm-up and the demo scans each need the language model, and two loads do not fit in 512 MB."""
+    from backend.app import main as main_module
+
+    order = []
+    monkeypatch.setattr(main_module, "warm_up_pii_detector", lambda: (time.sleep(0.2), order.append("warm")))
+    monkeypatch.setattr(main_module.demo, "seed_when_ready", lambda runner: order.append("seed"))
+    monkeypatch.setattr(main_module.settings, "warm_up_models", warm)
+    monkeypatch.setattr(main_module.settings, "seed_demo_data", seed)
+    main_module.start_up_jobs()
+    assert order == expected
 
 
 def test_seeding_is_off_unless_switched_on():

@@ -10,10 +10,12 @@ What is reported:
 """
 
 import re
+import threading
 from dataclasses import dataclass
 from functools import cached_property
 
 SPACY_MODEL = "en_core_web_md"
+_ENGINE_LOCK = threading.Lock()  # one engine load at a time, in the whole process (see PIIDetector._analyzer)
 LANGUAGE = "en"
 DEFAULT_THRESHOLD = 0.4
 
@@ -81,30 +83,43 @@ class PIIDetector:
         """
         return PIIDetector(self.entities, self.score_threshold, ignore_values, _share_engines_with=self)
 
+    # Loading is done under a lock. cached_property has no lock of its own (since Python 3.12), so two threads asking at the same
+    # moment (the start-up warm-up and a first scan) would each load a full copy of the language model: on a 512 MB host that alone
+    # runs out of memory. The second thread waits and gets the first one's engine.
     @cached_property
     def _analyzer(self):
         if self._shared is not None:
             return self._shared._analyzer
-        import logging
+        with _ENGINE_LOCK:
+            if "_analyzer" in self.__dict__:  # another thread finished loading while this one waited
+                return self.__dict__["_analyzer"]
+            import logging
 
-        from presidio_analyzer import AnalyzerEngine
-        from presidio_analyzer.nlp_engine import NlpEngineProvider
+            from presidio_analyzer import AnalyzerEngine
+            from presidio_analyzer.nlp_engine import NlpEngineProvider
 
-        # Presidio prints a harmless warning for every recognizer of a language we do not load (es, it, pl).
-        logging.getLogger("presidio-analyzer").setLevel(logging.ERROR)
+            # Presidio prints a harmless warning for every recognizer of a language we do not load (es, it, pl).
+            logging.getLogger("presidio-analyzer").setLevel(logging.ERROR)
 
-        nlp_engine = NlpEngineProvider(
-            nlp_configuration={"nlp_engine_name": "spacy", "models": [{"lang_code": LANGUAGE, "model_name": SPACY_MODEL}]}
-        ).create_engine()
-        return AnalyzerEngine(nlp_engine=nlp_engine, supported_languages=[LANGUAGE])
+            nlp_engine = NlpEngineProvider(
+                nlp_configuration={"nlp_engine_name": "spacy", "models": [{"lang_code": LANGUAGE, "model_name": SPACY_MODEL}]}
+            ).create_engine()
+            engine = AnalyzerEngine(nlp_engine=nlp_engine, supported_languages=[LANGUAGE])
+            self.__dict__["_analyzer"] = engine  # visible to a waiting thread before the lock is released
+            return engine
 
     @cached_property
     def _anonymizer(self):
         if self._shared is not None:
             return self._shared._anonymizer
-        from presidio_anonymizer import AnonymizerEngine
+        with _ENGINE_LOCK:
+            if "_anonymizer" in self.__dict__:
+                return self.__dict__["_anonymizer"]
+            from presidio_anonymizer import AnonymizerEngine
 
-        return AnonymizerEngine()
+            engine = AnonymizerEngine()
+            self.__dict__["_anonymizer"] = engine
+            return engine
 
     def _is_ignored(self, text: str, result) -> bool:
         snippet = text[result.start : result.end]
