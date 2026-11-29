@@ -6,7 +6,7 @@ Streamlit lists this page in the sidebar automatically because it lives in `page
 import os
 
 import api_client
-from login_gate import require_login
+from login_gate import is_demo, require_login
 import scan_views as views
 import streamlit as st
 import style
@@ -37,27 +37,31 @@ if not applications.ok:
 apps = applications.data
 
 st.subheader("1. Application to test")
-if not apps:
-    st.info("No application registered yet. Register one below. The demo assistant is already filled in.")
+demo = is_demo()
+if demo:
+    st.info("This is a read-only demo. Registering applications and running scans is switched off; browse the saved scans below.")
+else:
+    if not apps:
+        st.info("No application registered yet. Register one below. The demo assistant is already filled in.")
 
-with st.expander("Register an application", expanded=not apps):
-    with st.form("register_form"):
-        name = st.text_input("Name", value="Demo assistant", key="register_name")
-        target_url = st.text_input(
-            "Address", value=API_BASE_URL, key="register_url",
-            help="Only addresses on the allowed targets list are accepted (127.0.0.1 and localhost by default).",
-        )
-        if st.form_submit_button("Register"):
-            registered = api_client.register_application(API_BASE_URL, name, target_url)
-            if registered.ok:
-                st.success(f"Registered '{registered.data['name']}'. Reload the page to select it.")
-                st.rerun()
-            else:
-                st.error(registered.error)
+    with st.expander("Register an application", expanded=not apps):
+        with st.form("register_form"):
+            name = st.text_input("Name", value="Demo assistant", key="register_name")
+            target_url = st.text_input(
+                "Address", value=API_BASE_URL, key="register_url",
+                help="Only addresses on the allowed targets list are accepted (127.0.0.1 and localhost by default).",
+            )
+            if st.form_submit_button("Register"):
+                registered = api_client.register_application(API_BASE_URL, name, target_url)
+                if registered.ok:
+                    st.success(f"Registered '{registered.data['name']}'. Reload the page to select it.")
+                    st.rerun()
+                else:
+                    st.error(registered.error)
 
 # ---- run a scan ----------------------------------------------------------------
 
-if apps:
+if apps and not demo:
     chosen = st.selectbox(
         "Application", options=apps, format_func=lambda a: f"{a['name']}  ({a['base_url']})", key="app_picker"
     )

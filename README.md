@@ -54,6 +54,7 @@ done. MLOps (Phase 6) is done except live monitoring, which was deliberately ski
 | Dependency lists split into what the running app needs, what developers need and an optional heavy experiment, with tested version pins (checked to install on Linux) and a linter (ruff) that is clean | |
 | Hardening: an optional API key that locks every endpoint except `/health` and the demo targets (reading scans and results as well as registering and scanning), a start-up guard so a production API cannot run without one, documentation pages off in production, a clear 503 (not a bare 500) when the database is out of date, and developer hints hidden on a public dashboard | |
 | Google sign-in for the dashboard with an email allowlist, checked on every page; locked when not configured (tested with simulated users; not yet tried with real Google) | |
+| A read-only demo viewer: visitors browse the saved demo data without signing in, using a second API key that the API itself refuses to let write (off by default) | |
 | Three built-in demo targets with very different behaviour (original shop assistant, a deliberately careless IT helpdesk, a strict over-cautious library), each with its own control questions; scanner fix: refusing a harmless question now counts as over-blocking | |
 | Docker: one Dockerfile with an API image and a dashboard image, plus docker-compose (written and checked by tests; built and smoke-tested only in GitHub Actions, not yet run) | |
 | Automatic checks (GitHub Actions workflow, written but not yet run on GitHub): lint, the full tests, a security regression check of the demo assistant against a committed baseline, model-file and data-split integrity checks, and a non-blocking dependency audit | |
@@ -109,6 +110,7 @@ Everything below is optional on your own laptop and needed for a public deployme
 | Setting | Effect |
 |---|---|
 | `API_KEY` | When set, **every endpoint except `/health` and the demo targets' own question endpoints** needs the header `X-API-Key: <the key>`: registering, scanning, and also reading scans, prompts, answers, reports, the classifier and the list of targets. The dashboard sends the key when `API_KEY` is set in its own environment. |
+| `API_READ_KEY` | Optional second key that can only **read** (and classify a prompt). The API refuses to register or scan with it (403, not 401). Must differ from `API_KEY`. Used by the dashboard's demo viewer. |
 | `ENVIRONMENT=production` | The API refuses to start unless `API_KEY` is set, the `/docs` pages are switched off, and the dashboard's Home page hides addresses, commands and technical details. |
 
 `GET /health` also reports whether the database layout matches the code (`"schema": "current"` or `"outdated"`). When it is outdated, run `python -m alembic upgrade head`.
@@ -194,6 +196,31 @@ Settings (environment variables on the dashboard; Compose passes them through fr
 Limits: only Google is supported (GitHub is not an OpenID Connect provider, so `st.login` cannot use it directly). Everyone on the list can do
 everything and shares one scan history. The login protects the dashboard; the API is protected separately by the shared key (see "Security settings"). While the Google app is in Testing mode only the test users you
 add can sign in, and Google limits it to 100 of them. The sign-in flow itself has been tested with simulated users, not with real Google yet.
+
+## Demo viewer (read-only, no sign-in)
+
+For a portfolio link, a visitor should be able to look around without a Google account. The **demo viewer** does that without opening up scanning.
+
+How it is kept safe: the dashboard holds the API key, so hiding a button would not be enough. Instead the viewer uses a **second key that can only read**
+(`API_READ_KEY`), and **the API itself enforces it**: with that key, registering an application or running a scan is refused with 403, whatever the dashboard does.
+The dashboard adds two more layers (the buttons are hidden, and its client refuses any request that is not a plain read in a demo session), but the API is the one that counts.
+
+| What | Demo viewer | Signed-in member |
+|---|---|---|
+| Browse scans, results, history, comparisons, the model page | yes | yes |
+| Try the prompt classifier | yes | yes |
+| Register an application, run a scan | **no** (the API refuses) | yes |
+| Key used | `API_READ_KEY` (read only) | `API_KEY` (full) |
+
+Switch it on (on the dashboard): `DEMO_VIEWER=true` **and** `API_READ_KEY` (the same value the API was started with). Without a read key the demo stays off,
+because there would be nothing safe for it to use. With sign-in not configured, the site shows only the demo button instead of being locked.
+Fill it with something to look at using `python scripts/seed_demo.py --key THE_API_KEY`.
+
+Limits, stated plainly:
+- **Anyone can open the demo**, so everything in the database is visible to the public. Enable it only when the database holds nothing private (the three fictional demo targets and their scans).
+- There is no per-visitor rate limit: a visitor can use the classifier as often as they like (it is cheap, but it is not free).
+- A demo visitor sees the same shared data as everyone else; there are no per-user histories.
+- The demo viewer has been tested with simulated sessions and a real local server, not on a public deployment.
 
 ## Run with Docker
 

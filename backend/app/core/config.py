@@ -7,7 +7,7 @@ Nothing secret is hardcoded here: real values live in `.env`, which Git ignores.
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import SecretStr, field_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
@@ -54,6 +54,16 @@ class Settings(BaseSettings):
     # Optional key for the actions that change things (register an app, run a scan). Unset = open, which is
     # fine on your own laptop. With ENVIRONMENT=production the API refuses to start without one.
     api_key: SecretStr | None = None
+    # Optional second key that can only READ (see core/security.py). Used by the dashboard's read-only demo viewer. It must differ from API_KEY.
+    api_read_key: SecretStr | None = None
+
+    @model_validator(mode="after")
+    def _read_key_must_differ_from_the_full_key(self) -> "Settings":
+        full = self.api_key.get_secret_value().strip() if self.api_key else ""
+        read = self.api_read_key.get_secret_value().strip() if self.api_read_key else ""
+        if full and read and full == read:
+            raise ValueError("API_READ_KEY must be different from API_KEY, otherwise it is not read-only")
+        return self
 
     @property
     def is_production(self) -> bool:

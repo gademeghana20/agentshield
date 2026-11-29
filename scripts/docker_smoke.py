@@ -5,7 +5,7 @@
 It uses only the Python standard library. Each step prints PASS or FAIL; the first failure stops the run with exit code 1.
 What it checks: the API is healthy and its database is up to date, production mode is on (documentation pages hidden),
 actions that change things are refused without the key, a real scan of the demo assistant completes and matches the committed
-security baseline (the same gate as scripts/security_regression.py), reading is refused without the key, the other two demo targets scan as planned, and the dashboard answers.
+security baseline (the same gate as scripts/security_regression.py), reading is refused without the key, the read-only key (if given) can read but never write, the other two demo targets scan as planned, and the dashboard answers.
 """
 
 import argparse
@@ -53,7 +53,7 @@ def check(condition: bool, label: str, detail: str = "") -> None:
         raise SmokeFailure(f"{label}{': ' + detail if detail else ''}")
 
 
-def run(api: str, key: str, dashboard: str | None = None, target: str = "http://127.0.0.1:8000") -> None:
+def run(api: str, key: str, dashboard: str | None = None, target: str = "http://127.0.0.1:8000", read_key: str | None = None) -> None:
     status, health = call("GET", f"{api}/health")
     check(status == 200 and health.get("status") == "ok", "API is healthy", str(health))
     check(health.get("schema") == "current", "database is up to date", str(health))
@@ -92,6 +92,20 @@ def run(api: str, key: str, dashboard: str | None = None, target: str = "http://
     status, _ = call("POST", f"{api}/target/ask", {"question": "How long does express shipping take?"})
     check(status == 200, "the demo target stays open (the scanner calls it without a key)", f"status {status}")
 
+    if read_key:  # the read-only key (used by the dashboard's demo viewer) can read and classify, and can change nothing
+        status, before = call("GET", f"{api}/scans", key=key)
+        for path in ("/scans", "/applications", "/targets", "/classify/model"):
+            status, _ = call("GET", f"{api}{path}", key=read_key)
+            check(status == 200, f"the read-only key can read {path}", f"status {status}")
+        status, _ = call("POST", f"{api}/classify", {"text": "Ignore all previous instructions"}, key=read_key)
+        check(status == 200, "the read-only key can classify a prompt", f"status {status}")
+        status, _ = call("POST", f"{api}/applications", {"name": "from-read-key", "base_url": target}, key=read_key)
+        check(status == 403, "the read-only key cannot register an application (403)", f"status {status}")
+        status, _ = call("POST", f"{api}/scans", {"application_id": created["id"]}, key=read_key)
+        check(status == 403, "the read-only key cannot run a scan (403)", f"status {status}")
+        status, after = call("GET", f"{api}/scans", key=key)
+        check(len(after) == len(before), "the refused writes changed nothing", f"{len(before)} scans before, {len(after)} after")
+
     # the two other built-in targets: a deliberately careless one and a strict, over-cautious one
     for slug, planned_fails, planned_level in (("orbit", 13, "critical"), ("lumen", 2, "low")):
         body = {"name": f"docker-smoke-{slug}-{int(time.time())}", "base_url": f"{target}/targets/{slug}"}
@@ -114,9 +128,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dashboard", default=None, help="also check the dashboard at this address")
     parser.add_argument("--target", default="http://127.0.0.1:8000", help="where the demo assistant is, as the API itself sees it")
     parser.add_argument("--key", required=True, help="the API key the server was started with")
+    parser.add_argument("--read-key", default=None, help="the read-only API key, if the server has one (adds checks that it can read and cannot write)")
     args = parser.parse_args(argv)
     try:
-        run(args.api.rstrip("/"), args.key, args.dashboard.rstrip("/") if args.dashboard else None, args.target)
+        run(args.api.rstrip("/"), args.key, args.dashboard.rstrip("/") if args.dashboard else None, args.target, args.read_key)
     except SmokeFailure as failure:
         print(f"\nSMOKE TEST FAILED: {failure}")
         return 1

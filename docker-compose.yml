@@ -15,6 +15,7 @@ services:
       ENVIRONMENT: production
       API_KEY: ${API_KEY:?Set API_KEY in .env or your shell (see .env.example)}
       DATABASE_URL: sqlite:////data/agentshield.db
+      API_READ_KEY: ${API_READ_KEY:-}   # optional second key that can only read (for the dashboard's demo viewer)
     volumes:
       - agentshield-data:/data
     ports:
@@ -29,6 +30,9 @@ services:
       ENVIRONMENT: production
       API_BASE_URL: http://api:8000
       API_KEY: ${API_KEY:?Set API_KEY in .env or your shell (see .env.example)}
+      # The read-only demo viewer: needs DEMO_VIEWER=true AND API_READ_KEY (the same value the API was given). Off by default.
+      API_READ_KEY: ${API_READ_KEY:-}
+      DEMO_VIEWER: ${DEMO_VIEWER:-}
       # Sign-in (Google). The dashboard is LOCKED unless these are set, or AUTH_REQUIRED=false for a private local run.
       AUTH_REQUIRED: ${AUTH_REQUIRED:-}
       AUTH_GOOGLE_CLIENT_ID: ${AUTH_GOOGLE_CLIENT_ID:-}

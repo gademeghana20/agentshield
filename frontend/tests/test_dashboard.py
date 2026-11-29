@@ -169,11 +169,15 @@ def test_every_dashboard_call_to_the_api_carries_the_key_now_that_reading_is_loc
     assert all(key == "the-key" for _method, _path, key in seen), [s for s in seen if s[2] != "the-key"]
 
 
+# helpers that make no request of their own (the health check sends no key; the demo check only reads the session)
+NOT_API_CALLS = {"check_api", "in_demo_session"}
+
+
 def test_all_the_client_functions_are_covered_by_that_test():
     """If someone adds a new client function it must be added to the test above (so it is checked for the key too)."""
     import inspect
 
     public = {name for name, obj in inspect.getmembers(api_client, inspect.isfunction)
-              if not name.startswith("_") and obj.__module__ == api_client.__name__ and name != "check_api"}
+              if not name.startswith("_") and obj.__module__ == api_client.__name__ and name not in NOT_API_CALLS}
     assert public == {"list_applications", "list_demo_targets", "register_application", "list_scans", "get_scan", "get_model_info", "get_change_control",
                       "classify_prompt", "run_scan", "get_trend", "compare_scans", "get_scan_report"}

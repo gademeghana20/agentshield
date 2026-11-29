@@ -239,3 +239,17 @@ def test_the_dashboard_image_carries_the_theme_but_never_the_sign_in_secrets():
     assert all("secrets" not in source for stage in ("api", "dashboard") for source in copy_sources(stage))
     assert ignored(".streamlit/secrets.toml") and not ignored(".streamlit/config.toml")
     assert ".streamlit/secrets.toml" in read(".gitignore")
+
+
+def test_the_read_only_key_reaches_the_api_and_the_dashboard_and_the_demo_switch_only_the_dashboard(compose):
+    api, dashboard = compose["services"]["api"]["environment"], compose["services"]["dashboard"]["environment"]
+    assert api["API_READ_KEY"] == "${API_READ_KEY:-}" and dashboard["API_READ_KEY"] == "${API_READ_KEY:-}"
+    assert dashboard["DEMO_VIEWER"] == "${DEMO_VIEWER:-}"
+    assert "DEMO_VIEWER" not in api  # the API has no demo mode: it only enforces what each key may do
+    assert "API_KEY" in api and "API_KEY" in dashboard
+
+
+def test_a_compose_start_without_the_demo_settings_changes_nothing(compose):
+    """Unset, both new settings are empty strings, which means 'off' (no read key and no demo)."""
+    for name in ("API_READ_KEY", "DEMO_VIEWER"):
+        assert str(compose["services"]["dashboard"]["environment"][name]).endswith(":-}"), name

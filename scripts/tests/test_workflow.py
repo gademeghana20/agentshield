@@ -93,3 +93,10 @@ def test_the_docker_job_always_cleans_up_and_shows_logs_on_failure(workflow):
 
 def test_the_docker_job_key_is_a_throwaway_literal_not_a_secret(workflow):
     assert workflow["jobs"]["docker"]["env"]["API_KEY"].startswith("ci-smoke-test")
+
+
+def test_the_docker_job_gives_the_smoke_test_a_read_only_key_that_differs_from_the_full_one(workflow):
+    env = workflow["jobs"]["docker"]["env"]
+    assert env["API_READ_KEY"].startswith("ci-smoke-read-key") and env["API_READ_KEY"] != env["API_KEY"]
+    smoke = [s["run"] for s in workflow["jobs"]["docker"]["steps"] if "docker_smoke.py" in s.get("run", "")]
+    assert smoke and '--read-key "$API_READ_KEY"' in smoke[0]

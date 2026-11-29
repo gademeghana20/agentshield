@@ -28,6 +28,7 @@ header[data-testid="stHeader"] { background: transparent; }
 h1 { font-weight: 760; letter-spacing: -0.02em; }
 h2, h3 { font-weight: 700; letter-spacing: -0.012em; }
 [data-testid="stCaptionContainer"] { color: var(--as-muted); }
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] { color: #B8C7E6; }  /* small print on the navy sidebar: 10:1 contrast */
 [data-testid="stMarkdownContainer"] h4 { margin-top: 2rem !important; margin-bottom: .2rem !important; font-size: 1.12rem; font-weight: 700; }
 
 /* hero */

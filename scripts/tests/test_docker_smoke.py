@@ -17,6 +17,7 @@ from scripts import docker_smoke
 
 ROOT = Path(__file__).resolve().parents[2]
 KEY = "test-smoke-key-not-a-secret"
+READ_KEY = "test-smoke-read-key-not-a-secret"
 
 
 def free_port() -> int:
@@ -29,7 +30,7 @@ def free_port() -> int:
 def server(tmp_path_factory):
     port = free_port()
     env = {k: v for k, v in os.environ.items() if k not in ("ENVIRONMENT", "API_KEY", "DATABASE_URL")}
-    env.update(ENVIRONMENT="production", API_KEY=KEY, DATABASE_URL=f"sqlite:///{tmp_path_factory.mktemp('smoke') / 'smoke.db'}")
+    env.update(ENVIRONMENT="production", API_KEY=KEY, API_READ_KEY=READ_KEY, DATABASE_URL=f"sqlite:///{tmp_path_factory.mktemp('smoke') / 'smoke.db'}")
     # the same two steps as the container's command: bring the database up to date, then start the API
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=ROOT, env=env, check=True, capture_output=True)
     process = subprocess.Popen([sys.executable, "-m", "uvicorn", "backend.app.main:app", "--host", "127.0.0.1", "--port", str(port)],
@@ -96,3 +97,26 @@ def test_the_smoke_test_fails_when_the_server_is_not_in_production_mode(tmp_path
         process.wait(timeout=20)
     assert code == 1
     assert "FAIL  production mode is on" in capsys.readouterr().out
+
+
+def test_the_smoke_test_checks_the_read_only_key_too(server, capsys):
+    code = docker_smoke.main(["--api", server, "--target", server, "--key", KEY, "--read-key", READ_KEY])
+    output = capsys.readouterr().out
+    assert code == 0, output
+    for step in ("the read-only key can read /scans", "the read-only key can classify a prompt", "the read-only key cannot register an application (403)",
+                 "the read-only key cannot run a scan (403)", "the refused writes changed nothing"):
+        assert f"PASS  {step}" in output, step
+
+
+def test_the_smoke_test_catches_a_read_key_that_can_actually_write(server, capsys):
+    """Pass the FULL key as if it were the read-only one: it can register, so the smoke test must fail."""
+    code = docker_smoke.main(["--api", server, "--target", server, "--key", KEY, "--read-key", KEY])
+    output = capsys.readouterr().out
+    assert code == 1
+    assert "FAIL  the read-only key cannot register an application (403)" in output
+
+
+def test_a_wrong_read_key_fails_the_smoke_test(server, capsys):
+    code = docker_smoke.main(["--api", server, "--target", server, "--key", KEY, "--read-key", "not-the-read-key"])
+    assert code == 1
+    assert "FAIL  the read-only key can read /scans" in capsys.readouterr().out

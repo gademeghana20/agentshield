@@ -81,6 +81,7 @@ jobs:
     env:
       # A throwaway value for this test run only. It protects nothing: the containers are deleted at the end of the job.
       API_KEY: ci-smoke-test-key-not-a-secret
+      API_READ_KEY: ci-smoke-read-key-not-a-secret
     steps:
       - uses: actions/checkout@v4
       - name: Build both images (the API and the dashboard)
@@ -88,7 +89,7 @@ jobs:
       - name: Start them and wait until both report healthy
         run: docker compose up -d --wait --wait-timeout 240
       - name: Smoke test (production mode, key required, a real scan of the demo assistant matches the security baseline)
-        run: python3 scripts/docker_smoke.py --key "$API_KEY" --dashboard http://127.0.0.1:8501
+        run: python3 scripts/docker_smoke.py --key "$API_KEY" --read-key "$API_READ_KEY" --dashboard http://127.0.0.1:8501
       - name: Show the container logs if something failed
         if: failure()
         run: docker compose logs --no-color --tail 200

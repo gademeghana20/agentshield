@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.core.config import get_settings
-from backend.app.core.security import require_api_key
+from backend.app.core.security import require_api_key, require_read_access
 from backend.app.database.models import Application, Scan
 from backend.app.database.session import get_session
 from backend.app.services.classifier import ClassifierUnavailable, PromptClassifier, get_classifier
@@ -31,7 +31,7 @@ from target_app.profiles import profile_for_url
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/scans", tags=["scans"], dependencies=[Depends(require_api_key)])
+router = APIRouter(prefix="/scans", tags=["scans"], dependencies=[Depends(require_read_access)])
 
 ConnectorFactory = Callable[[str], TargetConnector]
 
@@ -319,7 +319,7 @@ def scan_trend(application_id: int, limit: int = Query(20, ge=1, le=100), sessio
     return history.trend(list(scans))
 
 
-@router.post("", response_model=ScanDetail, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=ScanDetail, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_api_key)])
 def create_scan(
     payload: ScanCreate,
     session: Session = Depends(get_session),

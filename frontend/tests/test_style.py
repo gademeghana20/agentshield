@@ -124,3 +124,9 @@ def test_the_stylesheet_is_one_balanced_style_block_with_no_external_resources()
     assert style.CSS.strip().startswith("<style>") and style.CSS.strip().endswith("</style>")
     assert style.CSS.count("{") == style.CSS.count("}")
     assert "http://" not in style.CSS and "https://" not in style.CSS and "@import" not in style.CSS  # nothing is fetched from elsewhere
+
+
+def test_small_print_in_the_sidebar_is_readable_on_the_navy_background():
+    rule = re.search(r'\[data-testid="stSidebar"\] \[data-testid="stCaptionContainer"\]\s*\{\s*color:\s*(#[0-9A-Fa-f]{6})', style.CSS)
+    assert rule, "the sidebar caption colour is not set"
+    assert contrast(rule.group(1), THEME["theme"]["sidebar"]["backgroundColor"]) >= 7.0
