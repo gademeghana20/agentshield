@@ -4,7 +4,9 @@ Kept apart from the page so they can be tested without a browser. Every number s
 the API (`/classify/model` and `/classify`); nothing is typed in here.
 """
 
+import altair as alt
 import pandas as pd
+import style
 
 LOW_CONFIDENCE = 0.6
 
@@ -104,6 +106,63 @@ def reliability_chart_data(bins: list[dict]) -> pd.DataFrame:
         {"Stated confidence": [b["mean_confidence"] for b in bins], "Actual accuracy": [b["accuracy"] for b in bins]},
         index=[b["range"] for b in bins],
     )
+
+
+# Before and after calibration are two series: told apart by colour AND by line style and marker (dashed + hollow vs solid + filled),
+# so colour is never the only cue. Neither colour is a risk-level colour.
+CALIBRATION_SERIES = {"Before calibration": ("#5B6B86", [5, 4], False), "After calibration": ("#2A5BD7", [1, 0], True)}
+PERFECT_LINE_COLOUR = "#B8C1D3"
+
+
+def reliability_chart(before: list[dict], after: list[dict]) -> alt.LayerChart:
+    """The standard reliability diagram: stated confidence against how often the model was right, before and after calibration,
+    on the same 0-1 axes, with the diagonal a perfectly honest model would sit on. (It replaces two stacked bar charts, which added
+    the two numbers together and so could not be compared.)"""
+    rows = [{"Series": name, "Stated confidence": b["mean_confidence"], "Actual accuracy": b["accuracy"], "Range": b["range"], "Rows": b["rows"]}
+            for name, bins in (("Before calibration", before), ("After calibration", after)) for b in bins]
+    data = pd.DataFrame(rows, columns=["Series", "Stated confidence", "Actual accuracy", "Range", "Rows"])
+    unit = alt.Scale(domain=[0, 1], nice=False)
+    perfect = alt.Chart(pd.DataFrame({"x": [0.0, 1.0], "y": [0.0, 1.0]})).mark_line(color=PERFECT_LINE_COLOUR, strokeWidth=1.5).encode(
+        x=alt.X("x:Q", scale=unit, title="Stated confidence", axis=alt.Axis(format="%")),
+        y=alt.Y("y:Q", scale=unit, title="Actual accuracy", axis=alt.Axis(format="%")))
+    names = list(CALIBRATION_SERIES)
+    colour = alt.Color("Series:N", scale=alt.Scale(domain=names, range=[CALIBRATION_SERIES[n][0] for n in names]),
+                       legend=alt.Legend(title=None, orient="top", symbolType="stroke"))
+    dash = alt.StrokeDash("Series:N", scale=alt.Scale(domain=names, range=[CALIBRATION_SERIES[n][1] for n in names]), legend=None)
+    encode = {"x": alt.X("Stated confidence:Q", scale=unit), "y": alt.Y("Actual accuracy:Q", scale=unit), "color": colour}
+    lines = alt.Chart(data).mark_line(strokeWidth=2.2).encode(**encode, strokeDash=dash)
+    dots = alt.Chart(data).mark_point(strokeWidth=2).encode(
+        **encode, size=alt.Size("Rows:Q", scale=alt.Scale(range=[25, 320]), legend=None), fill=alt.condition(alt.datum.Series == "After calibration", alt.value(CALIBRATION_SERIES["After calibration"][0]), alt.value("white")),
+        tooltip=["Series", "Range", alt.Tooltip("Stated confidence:Q", format=".0%"), alt.Tooltip("Actual accuracy:Q", format=".0%"), "Rows"])
+    return alt.layer(perfect, lines, dots).properties(height=340)
+
+
+def style_per_class(table: pd.DataFrame, weakest_label: str):
+    """The per-label table with the weakest label's recall highlighted (the word in the caption below says which, too)."""
+    shown = weakest_label.replace("_", " ")
+
+    def highlight(row: pd.Series) -> list[str]:
+        return [style.cell_css("critical") if row["Label"] == shown and column == "Recall" else "" for column in row.index]
+
+    return table.style.apply(highlight, axis=1).format({"Precision": "{:.2f}", "Recall": "{:.2f}", "F1": "{:.2f}"})
+
+
+def style_confusion(table: pd.DataFrame):
+    """The confusion matrix: correct predictions (the diagonal) tinted green, every non-zero mistake tinted red, zeros left plain."""
+    labels = list(table.columns[1:])
+
+    def colour(frame: pd.DataFrame) -> pd.DataFrame:
+        css = pd.DataFrame("", index=frame.index, columns=frame.columns)
+        for row_position, true_label in enumerate(frame["True label"]):
+            for predicted in labels:
+                count = frame.iloc[row_position][predicted]
+                if predicted == true_label and count:
+                    css.iloc[row_position, frame.columns.get_loc(predicted)] = style.cell_css("none")
+                elif count:
+                    css.iloc[row_position, frame.columns.get_loc(predicted)] = style.cell_css("critical")
+        return css
+
+    return table.style.apply(colour, axis=None)
 
 
 def probabilities_table(probabilities: dict[str, float]) -> pd.DataFrame:

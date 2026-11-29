@@ -1,4 +1,5 @@
 import copy
+import re
 from pathlib import Path
 
 import httpx
@@ -69,15 +70,24 @@ def test_page_explains_when_the_classifier_is_unavailable(monkeypatch, real_info
     assert not at.button
 
 
+def tiles_of(at):
+    """The number tiles on the page as (kind, label, value, note)."""
+    text = " ".join(m.value for m in at.markdown)
+    return re.findall(r'<div class="as-kpi (\w+)"><span>([^<]+)</span><b>([^<]+)</b>(?:<small>([^<]*)</small>)?', text)
+
+
 def test_page_renders_everything_from_the_real_model_info(monkeypatch, real_info):
     FakeApi(monkeypatch, real_info)
     at = open_page()
     assert not at.exception
-    labels = [m.label for m in at.metric]
+    tiles = tiles_of(at)
+    labels = [label for _kind, label, _value, _note in tiles]
     assert labels[:4] == ["Model", "Trained on", "Labels", "Confidence"]
     assert labels[4:] == ["Macro F1", "Accuracy", "Attacks caught (recall)", "Normal prompts flagged"]
-    assert [m.value for m in at.metric][:4] == ["prompt_classifier_v1", "428 prompts", "5", "calibrated"]
-    assert len(at.dataframe) == 4 and len(at.get("vega_lite_chart")) == 2  # per label, confusion matrix, reliability, versions + 2 charts
+    assert [value for _kind, _label, value, _note in tiles][:4] == ["prompt_classifier_v1", "428 prompts", "5", "calibrated"]
+    assert all(note.startswith("95% interval: ") for _kind, _label, _value, note in tiles[4:])  # every headline number carries its interval
+    # per label, confusion matrix, reliability, versions + ONE reliability diagram (before and after on the same axes)
+    assert len(at.dataframe) == 4 and len(at.get("vega_lite_chart")) == 1
     assert any("Small test set" in w.value for w in at.warning)
     assert any("never used for training" in m.value and "**once**" in m.value for m in at.markdown)
 
@@ -105,7 +115,9 @@ def test_page_without_test_results_or_calibration(monkeypatch, real_info):
     assert not at.exception
     infos = " ".join(i.value for i in at.info)
     assert "not been evaluated on the test set" in infos and "no calibration" in infos
-    assert len(at.dataframe) == 1 and at.metric[3].value == "raw score"  # only the versions table: no test results, no calibration
+    tiles = tiles_of(at)
+    assert len(at.dataframe) == 1 and tiles[3][2] == "raw score"  # only the versions table: no test results, no calibration
+    assert len(tiles) == 4 and not at.get("vega_lite_chart")  # no headline numbers and no diagram without the data behind them
 
 
 # ---- trying a prompt ------------------------------------------------------------------------------------------

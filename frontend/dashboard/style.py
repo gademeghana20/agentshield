@@ -88,6 +88,9 @@ h2, h3 { font-weight: 700; letter-spacing: -0.012em; }
 .as-kpi.fail { border-top-color: #C0392B; }
 .as-kpi.review { border-top-color: #C28A0A; }
 .as-kpi.error, .as-kpi.neutral { border-top-color: #7A869E; }
+.as-kpi.fact { border-top-color: var(--as-brand); }
+.as-kpi.fact b { font-size: 1.2rem; line-height: 1.35; padding-top: .25rem; overflow-wrap: anywhere; }  /* text values such as a model name */
+.as-kpi small { display: block; color: var(--as-muted); font-size: .78rem; margin-top: .15rem; }
 
 /* one bar per chatbot: how risky its latest scan was */
 .as-bars { background: #fff; border: 1px solid var(--as-border); border-radius: 16px; padding: 1rem 1.3rem; margin: .4rem 0 1rem 0; }
@@ -195,10 +198,14 @@ def cell_css(tone: str) -> str:
     return f"background-color: {background}; color: {text}; font-weight: 600"
 
 
-def kpi_row(items: list[tuple[str, str, object]]) -> str:
-    """A row of number tiles. Each item is (kind, label, value); kind is one of total, pass, fail, review, error (it picks the accent)."""
-    tiles = "".join(f'<div class="as-kpi {html.escape(kind)}"><span>{html.escape(label)}</span><b>{html.escape(str(value))}</b></div>' for kind, label, value in items)
-    return f'<div class="as-kpis">{tiles}</div>'
+def kpi_row(items: list[tuple]) -> str:
+    """A row of number tiles. Each item is (kind, label, value) or (kind, label, value, note): kind picks the accent (total, pass, fail,
+    review, error, neutral; "fact" for a text value such as a name, shown smaller so it is never cut off), and the note is a small line under the value."""
+    tiles = []
+    for kind, label, value, *rest in items:
+        note = f"<small>{html.escape(str(rest[0]))}</small>" if rest and rest[0] else ""
+        tiles.append(f'<div class="as-kpi {html.escape(kind)}"><span>{html.escape(label)}</span><b>{html.escape(str(value))}</b>{note}</div>')
+    return f'<div class="as-kpis">{"".join(tiles)}</div>'
 
 
 def result_card(level: str, points: int, title: str, subtitle: str, by_level: dict[str, int] | None = None, not_verified: int = 0) -> str:

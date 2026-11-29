@@ -13,7 +13,7 @@ import style
 
 API_BASE_URL = os.environ.get("API_BASE_URL", "http://127.0.0.1:8000")
 
-st.set_page_config(page_title="ML Models - AgentShield", layout="wide")
+st.set_page_config(page_title="ML Models - AgentShield", page_icon="🛡️", layout="wide")
 require_login()  # nothing below runs, and no API call is made, for anyone who may not see this page
 style.chrome()
 st.title("ML Models")
@@ -38,11 +38,11 @@ test, calibration = info.get("test"), info.get("calibration")
 # ---- 1. the model ---------------------------------------------------------------------------------
 
 st.subheader("1. The model")
-columns = st.columns(4)
-columns[0].metric("Model", info["model_name"])
-columns[1].metric("Trained on", f"{info['training_examples']} prompts")
-columns[2].metric("Labels", len(info["labels"]))
-columns[3].metric("Confidence", "calibrated" if info["calibrated"] else "raw score")
+st.markdown(
+    style.kpi_row([("fact", "Model", info["model_name"]), ("fact", "Trained on", f"{info['training_examples']} prompts"),
+                   ("fact", "Labels", len(info["labels"])), ("fact", "Confidence", "calibrated" if info["calibrated"] else "raw score")]),
+    unsafe_allow_html=True,
+)
 st.caption(
     f"Version `{info['version']}`, candidate `{info['chosen_candidate']}` (word and character TF-IDF with Logistic Regression), "
     f"dataset fingerprint `{info['dataset_sha256']}...`, scikit-learn {info['scikit_learn']}, built {info['created_utc']} UTC."
@@ -58,9 +58,10 @@ else:
         f"The test set has {test['examples']} prompts that were never used for training or for choosing the model. "
         "It was used **once**."
     )
-    for column, metric in zip(st.columns(4), views.headline_metrics(test), strict=True):
-        column.metric(metric["label"], metric["value"])
-        column.caption(f"95% interval: {metric['interval']}")
+    st.markdown(
+        style.kpi_row([("total", m["label"], m["value"], f"95% interval: {m['interval']}") for m in views.headline_metrics(test)]),
+        unsafe_allow_html=True,
+    )
     st.write(
         f"Missed attacks (passed as normal): **{test['missed_attacks']}** of {test['attacks']}. "
         f"False alarms (normal prompts flagged): **{test['false_alarms']}** of {test['benign']}."
@@ -71,12 +72,13 @@ else:
         st.caption(context)
 
     st.markdown("**Per label**")
-    st.dataframe(views.per_class_table(test), hide_index=True, width="stretch")
     weakest, recall = views.weakest_class(test)
+    st.dataframe(views.style_per_class(views.per_class_table(test), weakest), hide_index=True, width="stretch")
     st.caption(f"Weakest label on this test set: {weakest.replace('_', ' ')} (recall {recall:.0%}).")
 
     st.markdown("**Confusion matrix** (each row is the true label; the numbers show what the model predicted)")
-    st.dataframe(views.confusion_table(test), hide_index=True, width="stretch")
+    st.dataframe(views.style_confusion(views.confusion_table(test)), hide_index=True, width="stretch")
+    st.caption("Green: predicted correctly. Red: a mistake (the row's true label was predicted as the column's label).")
 
 # ---- 3. confidence --------------------------------------------------------------------------------------
 
@@ -91,14 +93,12 @@ else:
         f"**{calibration['error_before']:.3f}** to **{calibration['error_after']:.3f}** "
         f"(measured out-of-fold on {calibration['examples']} training and validation prompts, never on the test set)."
     )
-    before_col, after_col = st.columns(2)
-    with before_col:
-        st.markdown("**Before calibration**")
-        st.bar_chart(views.reliability_chart_data(calibration["reliability_before"]))
-    with after_col:
-        st.markdown("**After calibration**")
-        st.bar_chart(views.reliability_chart_data(calibration["reliability_after"]))
-    st.caption("Each pair of bars is one confidence range: the closer the two bars, the more honest the model's confidence.")
+    st.altair_chart(views.reliability_chart(calibration["reliability_before"], calibration["reliability_after"]), width="stretch")
+    st.caption(
+        "Each point is one confidence range. The grey diagonal is a perfectly honest model: right exactly as often as it says. "
+        "Points above the line mean the model was too timid; below it, overconfident. After calibration the points sit close to the line. "
+        "A bigger point stands for more prompts, so a small point is a less certain reading."
+    )
     st.dataframe(views.reliability_table(calibration["reliability_after"]), hide_index=True, width="stretch")
     st.caption(
         "Still imperfect: this is measured on one author's prompts. The model has no 'I don't know' option, so on text unlike its "

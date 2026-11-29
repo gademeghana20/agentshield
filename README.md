@@ -21,7 +21,11 @@ one of four attack types.
 
 ![The Risk and History page: comparison bars for three chatbots, a latest-scan card, a trend chart over coloured level bands, and a comparison of two different chatbots](docs/screenshots/risk-and-history.png)
 
-The screenshots show fictional demo data. The ML Models page already uses the same theme and is the last one to be redesigned.
+**ML Models** (the classifier's test results with 95% intervals, a confusion matrix with mistakes in red, and a reliability diagram: before calibration the model was far too timid, after it the points follow the diagonal):
+
+![The ML Models page: model facts, test results with intervals, per-label table, colour-coded confusion matrix, reliability diagram, try-a-prompt box and version records](docs/screenshots/ml-models.png)
+
+The screenshots show fictional demo data. All four pages share one theme and one set of design rules.
 
 **Design rules** (checked by tests in `frontend/tests/test_style.py` and `test_scans_redesign.py`): the brand colour is blue, and red, orange, amber and green are reserved for risk levels, so a colour always means a level. A level is never shown by colour alone: every badge carries its word and a glyph, and a coloured table cell still contains its word. Badges and table cells read their colours from one dictionary, so they cannot drift apart. Badge text has a computed contrast of at least 7:1 on its background. Anything that comes from the API is HTML-escaped before it is placed in a page, and the stylesheet fetches nothing from outside. The theme lives in `.streamlit/config.toml`.
 
