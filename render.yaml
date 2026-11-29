@@ -1,0 +1,64 @@
+# Render Blueprint: the two free web services that make up the live site.
+#   agentshield-api        the engine (scans, model, risk) - stores everything in the Neon PostgreSQL database
+#   agentshield-dashboard  the screens - talks to the API over HTTPS
+# Both are built from the one Dockerfile; SERVICE picks the part (Render passes service settings to the build as build arguments).
+#
+# Secrets are never written here. Render asks for every "sync: false" value when the Blueprint is created, and makes the
+# two keys itself (generateValue). A free service sleeps after about 15 idle minutes; the first visit after that takes ~1 minute.
+
+services:
+  - type: web
+    name: agentshield-api
+    runtime: docker
+    plan: free
+    region: virginia            # next to the Neon database (AWS US East 1)
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass   # deploy a push only after the GitHub Actions checks pass
+    envVars:
+      - key: SERVICE
+        value: api
+      - key: PORT
+        value: "10000"
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL           # the Neon address (pooling OFF); pasted into Render, never into the code
+        sync: false
+      - key: API_KEY                # full access: the dashboard uses it for signed-in users
+        generateValue: true
+      - key: API_READ_KEY           # read-only: the demo viewer uses it
+        generateValue: true
+      - key: DEMO_TARGET_BASE_URL   # the three demo chatbots live inside the API, so a scan calls this same container
+        value: http://127.0.0.1:10000
+
+  - type: web
+    name: agentshield-dashboard
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /_stcore/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: SERVICE
+        value: dashboard
+      - key: PORT
+        value: "10000"
+      - key: ENVIRONMENT
+        value: production
+      - key: API_BASE_URL           # the API's public address, e.g. https://agentshield-api.onrender.com (shown on its Render page)
+        sync: false
+      - key: API_KEY
+        fromService:
+          type: web
+          name: agentshield-api
+          envVarKey: API_KEY
+      - key: API_READ_KEY
+        fromService:
+          type: web
+          name: agentshield-api
+          envVarKey: API_READ_KEY
+      - key: DEMO_VIEWER            # visitors can browse saved scans read-only; Google sign-in is added later
+        value: "true"

@@ -9,4 +9,4 @@ scipy            # confidence calibration (ml/training/calibrate.py)
 mlflow           # local experiment tracking and model registry (ml/tracking.py, ml/registry.py)
 ruff             # linter
 packaging        # scripts/update_constraints.py
-pyyaml           # scripts/tests/test_workflow.py reads the CI workflow file
+pyyaml           # scripts/tests read the CI workflow file and render.yaml

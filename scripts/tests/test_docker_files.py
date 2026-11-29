@@ -58,8 +58,20 @@ def ignored(path: str) -> bool:
 # ---- the Dockerfile -----------------------------------------------------------------------------------------
 
 def test_there_are_two_targets_built_from_one_pinned_base():
-    assert set(stages()) == {"base", "api", "dashboard"}
+    assert set(stages()) == {"base", "api", "dashboard", "final"}
     assert stages()["base"][0] == "FROM python:3.12-slim"  # a tag, never `latest`
+
+
+def test_the_last_stage_only_picks_api_or_dashboard_and_defaults_to_the_api():
+    # Render cannot choose a target, so it builds the last stage; SERVICE (a build argument) says which part that is
+    assert stages()["final"] == ["FROM ${SERVICE}"]
+    assert re.search(r"^ARG SERVICE=api$", read("Dockerfile"), re.M)
+
+
+@pytest.mark.parametrize("stage, default_port", [("api", "8000"), ("dashboard", "8501")])
+def test_each_program_listens_on_the_port_the_host_gives_it(stage, default_port):
+    assert f"${{PORT:-{default_port}}}" in instructions(stage, "CMD")[-1]
+    assert f"${{PORT:-{default_port}}}" in instructions(stage, "HEALTHCHECK")[-1]
 
 
 @pytest.mark.parametrize("stage", ["api", "dashboard"])
@@ -136,7 +148,9 @@ def test_no_secret_is_baked_into_the_image():
     code = [line for line in read("Dockerfile").splitlines() if line.strip() and not line.lstrip().startswith("#")]  # comments may mention API_KEY
     text = "\n".join(code)
     assert "API_KEY" not in text and "ANTHROPIC" not in text
-    assert not re.search(r"^ARG ", text, re.M)
+    # Render hands EVERY service setting (secrets included) to the build, but only a declared ARG reaches the image:
+    # SERVICE is the one build argument there may be
+    assert re.findall(r"^ARG (\w+)", text, re.M) == ["SERVICE"]
     assert not any(line.split()[0] == "COPY" and ".env" in line for line in code)
 
 

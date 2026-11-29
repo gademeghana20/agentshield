@@ -125,9 +125,24 @@ jobs:
       - name: Report the containers' peak memory (does the API fit a 512 MB free hosting tier?)
         if: success() || failure()
         run: python3 scripts/report_container_memory.py
+      - name: Build and start the images the way Render does (no target; SERVICE picks the part, PORT the port)
+        run: |
+          docker build --build-arg SERVICE=api -t render-api .
+          docker build --build-arg SERVICE=dashboard -t render-dashboard .
+          docker run -d --name render-api -e PORT=10000 -e API_KEY="$API_KEY" -p 127.0.0.1:18000:10000 render-api
+          docker run -d --name render-dashboard -e PORT=10000 -p 127.0.0.1:18501:10000 render-dashboard
+          for url in http://127.0.0.1:18000/health http://127.0.0.1:18501/_stcore/health; do
+            for i in $(seq 1 60); do curl -fsS "$url" >/dev/null 2>&1 && break; sleep 3; done
+            echo "$url -> $(curl -fsS "$url")"
+          done
       - name: Show the container logs if something failed
         if: failure()
-        run: docker compose logs --no-color --tail 200
+        run: |
+          docker compose logs --no-color --tail 200
+          docker logs --tail 100 render-api || true
+          docker logs --tail 100 render-dashboard || true
       - name: Stop and delete the containers and the test database
         if: always()
-        run: docker compose down -v
+        run: |
+          docker compose down -v
+          docker rm -f render-api render-dashboard || true
