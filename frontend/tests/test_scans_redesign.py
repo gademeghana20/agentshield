@@ -235,6 +235,24 @@ def test_a_chatbot_of_your_own_shows_its_description_if_it_has_one(monkeypatch):
     assert "My support bot" in " ".join(c.value for c in open_page().caption)
 
 
+def test_a_demo_chatbot_is_named_without_its_internal_address():
+    orbit = TARGETS[1]
+    assert views.app_label(known_app(orbit), {orbit["name"]: orbit}) == "Orbit IT Helpdesk"
+
+
+def test_an_owners_own_app_keeps_its_address_even_under_a_demo_name():
+    own = {"id": 5, "name": "My bot", "base_url": "http://localhost:9000"}
+    assert views.app_label(own, {t["name"]: t for t in TARGETS}) == "My bot  (http://localhost:9000)"
+    imposter = {"id": 6, "name": "Orbit IT Helpdesk", "base_url": "http://localhost:9000"}  # a demo name on another address
+    assert views.app_label(imposter, {t["name"]: t for t in TARGETS}) == "Orbit IT Helpdesk  (http://localhost:9000)"
+
+
+def test_the_live_picker_shows_demo_names_only(monkeypatch):
+    DemoApi(monkeypatch, apps=[{**known_app(t), "id": i + 1} for i, t in enumerate(TARGETS)])
+    at = AppTest.from_file(PAGE, default_timeout=30).run()
+    assert list(at.selectbox(key="app_picker").options) == [t["name"] for t in TARGETS]
+
+
 def open_as_demo_visitor(monkeypatch):
     monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setenv("DEMO_VIEWER", "true")

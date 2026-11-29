@@ -16,6 +16,15 @@ OUTCOME_HELP = {
 }
 
 
+def app_label(app: dict, demo_targets: dict[str, dict]) -> str:
+    """How a chatbot is named in the picker. A built-in demo chatbot by its name only (its address is internal to the server and
+    means nothing to a visitor); any other application with its address, so the owner can tell their own apps apart."""
+    demo = demo_targets.get(app["name"])
+    if demo and str(demo.get("base_url", "")).rstrip("/") == str(app.get("base_url", "")).rstrip("/"):
+        return app["name"]
+    return f"{app['name']}  ({app['base_url']})"
+
+
 def short_time(value: str | None) -> str:
     return value[:16].replace("T", " ") if value else "-"
 

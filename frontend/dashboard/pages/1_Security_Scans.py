@@ -42,7 +42,7 @@ def chooser(choices: list[dict], descriptions: dict[str, dict]) -> None:
     """Pick a registered chatbot and run a scan of it (the new scan is then shown in section 3)."""
     with st.container(border=True):
         left, right = st.columns([4, 1], vertical_alignment="bottom")
-        chosen = left.selectbox("Application", options=choices, format_func=lambda a: f"{a['name']}  ({a['base_url']})", key="app_picker")
+        chosen = left.selectbox("Application", options=choices, format_func=lambda a: views.app_label(a, descriptions), key="app_picker")
         run_clicked = right.button("Run scan", type="primary", key="run_scan", use_container_width=True)
         about = descriptions.get(chosen["name"])
         if about:
