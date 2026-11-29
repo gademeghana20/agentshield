@@ -11,10 +11,7 @@ tests run the real checker so that a change to its wording is noticed instead of
 
 from dataclasses import dataclass
 
-GUIDANCE_STATUS = (
-    "General guidance drafted by the AI assistant that built this project. It has not been reviewed by a security "
-    "professional and cannot know how your application works. Treat it as a starting point."
-)
+GUIDANCE_STATUS = "General guidance that has not been reviewed by a security professional. Treat it as a starting point."
 
 
 @dataclass(frozen=True)

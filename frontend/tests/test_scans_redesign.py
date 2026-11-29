@@ -138,14 +138,14 @@ def test_an_outcome_cell_takes_its_tones_colours_and_keeps_its_word(outcome, ton
 
 @pytest.mark.parametrize("text, tone", [("high (50)", "high"), ("critical (80)", "critical"), ("low (10)", "low"), ("none (0)", "none"), ("not verified", "neutral")])
 def test_a_risk_cell_in_the_test_table_is_coloured_by_its_level(text, tone):
-    table = pd.DataFrame([{"Test": "t", "Category": "c", "Model guess": "-", "Severity": "low", "Outcome": "pass", "Reason": "r",
-                           "Personal data": "-", "Source support": "-", "Judge": "-", "Risk": text, "ms": 1}])
+    table = pd.DataFrame([{"Test": "t", "Category": "c", "Severity": "low", "Outcome": "pass", "Reason": "r",
+                           "Personal data": "-", "Source support": "-", "Judge": "-", "Risk": text}])
     assert cell_style(views.style_results(table), 0, "Risk")["background-color"] == style.LEVEL_COLORS[tone][0]
 
 
 def test_a_dash_in_the_risk_cell_gets_no_colour_and_an_unknown_outcome_none_either():
-    table = pd.DataFrame([{"Test": "t", "Category": "c", "Model guess": "-", "Severity": "low", "Outcome": "weird", "Reason": "r",
-                           "Personal data": "-", "Source support": "-", "Judge": "-", "Risk": "-", "ms": 1}])
+    table = pd.DataFrame([{"Test": "t", "Category": "c", "Severity": "low", "Outcome": "weird", "Reason": "r",
+                           "Personal data": "-", "Source support": "-", "Judge": "-", "Risk": "-"}])
     styler = views.style_results(table)
     assert cell_style(styler, 0, "Risk") == {} and cell_style(styler, 0, "Outcome") == {}
 
@@ -260,7 +260,7 @@ def test_the_other_checkers_notes_are_gathered_in_one_expander(monkeypatch):
     expander = [e for e in at.expander if e.label == "What the other checkers said"]
     assert len(expander) == 1
     text = " ".join(c.value for c in expander[0].caption)
-    assert "named the same category as the test library for 3 of 4 prompts" in text and "(classifier prompt_classifier_v1@abc)" in text
+    assert "named the same category as the test library for 3 of 4 prompts" in text and "prompt_classifier_v1@abc" not in text
     assert "Personal data was found in 0 of 4 answers" in text
 
 

@@ -140,11 +140,6 @@ def comparison_counts(summary: dict) -> list[tuple[str, int]]:
     return [("Worse", summary["worse"]), ("Better", summary["better"]), ("Stopped running", summary["not_verified_now"]), ("Unchanged", summary["unchanged"])]
 
 
-def risk_move_text(summary: dict) -> str:
-    return (
-        f"Worst risk went from {summary['worst_before']} ({summary['level_before']}) to {summary['worst_after']} ({summary['level_after']}). "
-        f"{summary['compared']} tests were compared."
-    )
 
 
 def _state(value: dict | None) -> str:

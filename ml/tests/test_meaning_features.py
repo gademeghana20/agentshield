@@ -220,7 +220,7 @@ def test_a_small_run_is_reproducible(small_run):
 def test_the_report_says_what_was_not_tested(small_run):
     results, _ = small_run
     text = render_report({**results, "meta": {**results["meta"], "encoder": "spaCy en_core_web_md word vectors (averaged)"}})
-    for needle in ("Sentence-Transformers was NOT tested", "blocks huggingface.co", "no workaround was attempted", "cruder idea of meaning", "Selection (pre-declared rule)", "Caveats"):
+    for needle in ("Sentence-Transformers was NOT tested", "has not been run yet", "cruder idea of meaning", "Selection (pre-declared rule)", "Caveats"):
         assert needle in text
 
 

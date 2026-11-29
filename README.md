@@ -37,7 +37,7 @@ done. MLOps (Phase 6) is done except live monitoring, which was deliberately ski
 
 | Done | Not started |
 |---|---|
-| FastAPI backend with `/health` (reports database status) | Sentence-Transformers embeddings (blocked on this network), RAGAS (needs a real language model), a validated AI judge (needs a person's labels) |
+| FastAPI backend with `/health` (reports database status) | Sentence-Transformers embeddings (optional experiment, not run yet), RAGAS (needs a real language model), a validated AI judge (needs a person's labels) |
 | Streamlit dashboard: API check, Security Scans, ML Models and Risk and History pages | Live monitoring of classifier traffic (skipped from Phase 6) |
 | Demo RAG assistant (fictional shop, synthetic documents, TF-IDF retrieval) | Optional integrations (Phase 7), recommended to skip |
 | 21 hand-written security test cases in 5 categories | Docker, CI/CD, hardening, deployment, final docs (Phase 8, in progress) |
@@ -98,8 +98,8 @@ baseline is in `docs/reports/`.
 - **The AI judge is NOT validated.** A judge is only worth what can be measured, and no person has judged the 60 worksheet answers yet
   (`datasets/judge/answers_to_label.csv`, guide in `docs/judge/labelling_guide.md`). Offline, the "judge" is a script that cannot
   count as validated, however it scores. Whether a real judge resists answers that address it has not been tested.
-- **Sentence-Transformers has not been tested.** It needs a large model download and has not been run yet. The experiment is written (`python -m ml.training.meaning_features
-  --encoder sbert`) and should be run from a network that can reach Hugging Face. Certificate checking is never turned off.
+- **Sentence-Transformers has not been tested.** The experiment is written (`python -m ml.training.meaning_features
+  --encoder sbert`) but has not been run yet; the meaning-based results in this project use spaCy's word vectors instead.
 - The demo-assistant evaluation uses 43 questions (33 answerable) written by one author who knew the documents, and made-up answers labelled by the same author. Word matching found the right paragraph first for 18 of 33; word vectors 11 and the combination 17, with no clear winner, so the search was left unchanged. The source-support checker agrees with the author on 34 of 42 made-up answers but misses contradictions that reuse the source's words, flags heavy rewording, and only checks numbers written as digits. The poisoned-document test shows what the code does (it copies the planted text), not what a real model would do. RAGAS was not run: it needs a real language model as judge. See `docs/reports/rag_evaluation_v1.md`.
 - The signals in a scan are separate opinions, not one score (risk scoring comes later). With the default settings the judge is the offline script, so every judge verdict is stored and shown as simulated. The judge only ever sees the answer as saved, with personal data and secrets already hidden, and an answer the personal-data finder failed on is not judged at all. With a real provider each judged answer is a billable call, limited by the spending guard (a fresh allowance per scan; if it runs out the rest of the scan runs without a judge). The source-support check is the word-overlap check described above and compares against the passages the target reports using; a target that reports none is simply not checked.
 - The risk formula (severity points 10/25/50/80, evidence strengths 1.0/0.5/0.4/0.25/0.2, +15 for personal data, level cut-offs at 20/40/70) is a set of judgement calls made once, not fitted to data or checked against real incidents. It orders findings for a person; it is not a measurement. A rule failure always scores more than a judge's opinion, a test that could not run scores 0 but is reported as **not verified** (a scan with errors is not clean), and there is deliberately no average score. Risk is computed when a scan is read, so changing the formula changes old scans too; each score names its model version (`risk-v1`).
@@ -148,7 +148,7 @@ python scripts/security_regression.py                    # exit 0 = no test got 
 python scripts/security_regression.py --update-baseline  # you decide the current result is the new normal (then commit the file)
 ```
 
-Limits: the workflow's first run on GitHub is the real test. The regression check watches one fixed chatbot with 21 fixed tests; it says nothing about other chatbots.
+Limits: the regression check watches one fixed chatbot with 21 fixed tests; it says nothing about other chatbots.
 The model check confirms the committed model file is intact and loadable; it does not retrain the model and compare. Third-party actions are pinned to a version tag, not a commit.
 
 ## Demo targets
@@ -272,7 +272,7 @@ docker compose up --build
 - Nothing secret is baked into an image, and Streamlit's usage statistics are switched off.
 
 Limits, stated plainly:
-- The images are built and smoke-tested by the `docker` job in GitHub Actions: it starts both containers, checks production mode and the key, runs a real scan of the demo assistant and holds it to the committed security baseline. Until that job has run on GitHub, the images are untested. `scripts/docker_smoke.py` runs the same checks against any server you start yourself.
+- The images are built and smoke-tested by the `docker` job in GitHub Actions on every push: it starts both containers, checks production mode and the keys, runs real scans of the demo chatbots and holds the original one to the committed security baseline. `scripts/docker_smoke.py` runs the same checks against any server you start yourself.
 - **The dashboard's sign-in is the only thing between a visitor and "run a scan"**, because the dashboard holds the API key and uses it for everyone it lets in (see "Sign-in"). In production the dashboard is locked until sign-in is configured. The API itself needs the shared key for everything except `/health` and the demo targets, so someone who finds its address still cannot read scans. Keep the key secret, and keep the API off the public internet if the host lets you.
 - The base image is pinned to a tag (`python:3.12-slim`), not a digest.
 - SQLite in a volume suits one running copy. A hosted Postgres database would be the next step for anything bigger.

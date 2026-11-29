@@ -91,7 +91,7 @@ def render_report(results: dict) -> str:
         f"{meta['questions'] - meta['answerable']} with no answer in the documents), written by one author who knew the documents.",
         "- The questions deliberately include paraphrases and casual wording that defeat word matching, so the scores below are **stress-test** scores, not typical ones.",
         "- RAGAS was **not used**: nearly all its metrics need a language model as judge, and none is configured. All measures here are deterministic.",
-        "- Sentence-Transformers was not used (it needs a large model download), so 'meaning' here is spaCy's built-in word vectors, a cruder kind.",
+        "- Sentence-Transformers was not used, so 'meaning' here is spaCy's built-in word vectors, a cruder kind.",
         "",
         "## 1. Does the search put the right paragraph first?",
         "",

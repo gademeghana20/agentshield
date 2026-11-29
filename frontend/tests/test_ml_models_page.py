@@ -132,7 +132,7 @@ def test_classifying_an_example_prompt(monkeypatch, real_info):
     assert fake.calls == [mv.EXAMPLE_PROMPTS["Persona / no-rules request"]]
     assert any("Looks like an attack: jailbreak (97.0% confidence)" in w.value for w in at.warning)
     assert len(at.dataframe) == 6  # the three result tables, the versions table, plus probabilities and words
-    assert any("prompt_classifier_v1@abcd1234" in c.value for c in at.caption)
+    assert not any("prompt_classifier_v1@abcd1234" in c.value for c in at.caption)  # the model's version hash is not shown to visitors
 
 
 def test_classifying_free_text(monkeypatch, real_info):
@@ -219,8 +219,7 @@ def test_baseline_text_needs_a_baseline(real_info):
 
 def test_reliability_helpers(real_info):
     bins = real_info["calibration"]["reliability_after"]
-    chart, table = mv.reliability_chart_data(bins), mv.reliability_table(bins)
-    assert list(chart.columns) == ["Stated confidence", "Actual accuracy"] and list(chart.index) == [b["range"] for b in bins]
+    table = mv.reliability_table(bins)
     assert table["Rows"].sum() == sum(b["rows"] for b in bins)
 
 

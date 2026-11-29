@@ -1,6 +1,6 @@
 # Automatic checks that run on GitHub every time code is pushed to main or a pull request is opened.
 # Nothing here deploys anything or needs a secret. Each job starts on a clean Linux machine, so a pass here also shows the
-# project installs and runs on Linux (the code has so far only been run on Windows).
+# project installs and runs on Linux.
 name: CI
 
 on:

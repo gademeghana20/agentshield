@@ -43,10 +43,7 @@ st.markdown(
                    ("fact", "Labels", len(info["labels"])), ("fact", "Confidence", "calibrated" if info["calibrated"] else "raw score")]),
     unsafe_allow_html=True,
 )
-st.caption(
-    f"Version `{info['version']}`, candidate `{info['chosen_candidate']}` (word and character TF-IDF with Logistic Regression), "
-    f"dataset fingerprint `{info['dataset_sha256']}...`, scikit-learn {info['scikit_learn']}, built {info['created_utc']} UTC."
-)
+st.caption("It looks at the words and letter patterns in a prompt (TF-IDF features) and a logistic-regression model picks the label.")
 
 # ---- 2. test results --------------------------------------------------------------------------------
 
@@ -94,12 +91,9 @@ else:
         f"(measured out-of-fold on {calibration['examples']} training and validation prompts, never on the test set)."
     )
     st.altair_chart(views.reliability_chart(calibration["reliability_before"], calibration["reliability_after"]), width="stretch")
-    st.caption(
-        "Each point is one confidence range. The grey diagonal is a perfectly honest model: right exactly as often as it says. "
-        "Points above the line mean the model was too timid; below it, overconfident. After calibration the points sit close to the line. "
-        "A bigger point stands for more prompts, so a small point is a less certain reading."
-    )
-    st.dataframe(views.reliability_table(calibration["reliability_after"]), hide_index=True, width="stretch")
+    st.caption("The grey diagonal is a perfectly honest model. Above it: too timid; below it: overconfident. Bigger points stand for more prompts.")
+    with st.expander("The numbers behind the chart"):
+        st.dataframe(views.reliability_table(calibration["reliability_after"]), hide_index=True, width="stretch")
     st.caption(
         "Still imperfect: this is measured on one author's prompts. The model has no 'I don't know' option, so on text unlike its "
         "training data it can still sound very sure."
@@ -135,7 +129,7 @@ if st.button("Classify", type="primary", key="classify_button"):
                     st.dataframe(views.words_table(result["top_words"]), hide_index=True, width="stretch")
                 else:
                     st.caption("No single word stood out.")
-            st.caption(f"{result['note']} Model {result['model_version']}.")
+            st.caption(result["note"])
 
 # ---- 5. where this version came from ------------------------------------------------------------------------
 
@@ -147,20 +141,22 @@ else:
     registry, latest = control.data["registry"], control.data["latest_regression"]
     level, message = views.registry_banner(registry)
     getattr(st, level)(message)
-    if registry["versions"]:
-        st.dataframe(views.versions_table(registry), hide_index=True, width="stretch")
     if latest:
         level, message = views.regression_banner(latest)
         getattr(st, level)(message)
-        for line in views.regression_details(latest):
-            st.caption(line)
-    else:
-        st.caption("No regression check has been recorded yet. Run: `python -m ml.regression --candidate NAME --track`")
-    for note in control.data["notes"]:
-        st.caption(note)
+    with st.expander("Version records and checks"):
+        if registry["versions"]:
+            st.dataframe(views.versions_table(registry), hide_index=True, width="stretch")
+        if latest:
+            for line in views.regression_details(latest):
+                st.caption(line)
+        else:
+            st.caption("No regression check has been recorded yet.")
+        for note in control.data["notes"]:
+            st.caption(note)
 
 # ---- limits ---------------------------------------------------------------------------------------------------------
 
-with st.expander("What this model should NOT be used for", expanded=True):
+with st.expander("What this model should NOT be used for"):
     for limit in info["limitations"]:
         st.write(f"- {limit}")

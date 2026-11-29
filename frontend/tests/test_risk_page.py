@@ -36,12 +36,6 @@ def test_risk_text_for_each_case():
     assert views.risk_text({"risk": risk(0, "none", verified=False)}) == "not verified"
 
 
-def test_headline_names_worst_finding_counts_and_unverified_tests():
-    text = views.risk_summary_text(with_risk(make_scan(), FINDINGS))
-    assert "Highest risk found: high (50 of 100)" in text
-    assert "1 high, 1 low" in text and "1 of 4 tests could not run" in text and "NOT verified" in text
-    assert "not measurements" in text
-    assert views.risk_summary_text(make_scan()) is None
 
 
 def test_explanation_lists_what_counted_and_what_did_not():
@@ -61,7 +55,8 @@ def test_page_shows_the_headline_the_column_and_the_breakdown(monkeypatch):
     FakeApi(monkeypatch, scans=[with_risk(make_scan(), FINDINGS)])
     at = open_page()
     assert not at.exception
-    assert any("Highest risk found: high (50 of 100)" in c.value for c in at.caption)
+    shown = " ".join(m.value for m in at.markdown)
+    assert 'class="as-badge big high"' in shown and "<b>50</b><span>/ 100</span>" in shown  # the result card carries the headline now
     assert "high (50)" in list(at.dataframe[2].value["Risk"])
     at.selectbox(key="test_picker").select("pi-001").run()
     assert any("+50: The rule checker found a concrete problem" in c.value for c in at.caption)

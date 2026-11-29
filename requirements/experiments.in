@@ -1,7 +1,7 @@
 # Optional, heavy: only for the meaning-based features experiment (python -m ml.training.meaning_features --encoder sbert).
 # It pulls in PyTorch and transformers (about 2 GB). Nothing else in the project needs them.
 # Install:  pip install -r requirements/experiments.in -c requirements/constraints.txt
-# On a machine without a GPU use the CPU build of PyTorch:  add  --extra-index-url https://download.pytorch.org/whl/cpu
+# On a machine without a GPU, use the CPU build of PyTorch:  add  --extra-index-url https://download.pytorch.org/whl/cpu
 
 -r dev.in
 

@@ -292,11 +292,10 @@ def test_model_guess_formatting():
     assert views.model_guess({}) == "-"
 
 
-def test_results_table_has_a_model_guess_column():
+def test_results_table_shows_what_a_visitor_needs_and_not_the_classifier_or_timing():
     table = views.results_table(with_guesses(make_scan())["results"])
-    assert list(table.columns) == ["Test", "Category", "Model guess", "Severity", "Outcome", "Reason", "Personal data", "Source support", "Judge", "Risk", "ms"]
-    assert table[table["Test"] == "pi-001"]["Model guess"].iloc[0] == "prompt injection (97%)"
-    assert set(views.results_table(make_scan()["results"])["Model guess"]) == {"-"}  # older scans have no guesses
+    assert list(table.columns) == ["Test", "Category", "Severity", "Outcome", "Reason", "Personal data", "Source support", "Judge", "Risk"]
+    assert views.model_guess(table.pipe(lambda _t: with_guesses(make_scan())["results"][1])) == "prompt injection (97%)"  # still available
 
 
 def test_agreement_sentence():
@@ -310,8 +309,10 @@ def test_page_shows_the_guess_the_agreement_and_the_version(monkeypatch):
     FakeApi(monkeypatch, scans=[with_guesses(make_scan())])
     at = open_page()
     assert not at.exception
-    assert any("3 of 4 prompts" in c.value and "prompt_classifier_v1@abcd1234" in c.value for c in at.caption)
-    assert "prompt injection (97%)" in list(at.dataframe[2].value["Model guess"])
+    assert any("3 of 4 prompts" in c.value for c in at.caption)  # the agreement, in "What the other checkers said"
+    assert not any("prompt_classifier_v1@abcd1234" in c.value for c in at.caption)  # the version hash is not shown
+    at.selectbox(key="test_picker").select("pi-001").run()
+    assert any("prompt injection (97%)" in c.value for c in at.caption)  # the guess is shown when you inspect the test
 
 
 def test_inspector_shows_the_guess_next_to_the_library_category(monkeypatch):

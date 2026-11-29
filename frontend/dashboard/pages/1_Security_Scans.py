@@ -146,10 +146,6 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-risk_line = views.risk_summary_text(scan)
-if risk_line:
-    st.caption(risk_line)
-
 recommendations = scan.get("recommendations") or {}
 if recommendations.get("items"):
     st.markdown("#### What to fix first")
@@ -173,7 +169,7 @@ else:
     st.caption(f"The report is not available: {report.error}")
 
 other_checks = [
-    (views.agreement_text(scan) or "") + (f" (classifier {scan['classifier_version']})" if views.agreement_text(scan) and scan.get("classifier_version") else ""),
+    views.agreement_text(scan) or "",
     views.pii_text(scan) or "",
     views.support_summary_text(scan) or "",
     views.judge_summary_text(scan) or "",

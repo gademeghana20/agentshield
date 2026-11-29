@@ -73,11 +73,7 @@ if risk:
         ),
         unsafe_allow_html=True,
     )
-st.write(f"Scan {scan_views.short_time(latest.get('started_at'))} UTC, status **{latest['status']}**.")
-headline = scan_views.risk_summary_text(latest)
-if headline:
-    st.caption(headline)
-else:
+if not risk:
     st.caption("This scan was saved before risk scores existed.")
 
 # ---- 2. over time -----------------------------------------------------------------------------------
@@ -96,8 +92,10 @@ else:
     else:
         st.caption("A chart needs at least 2 scans.")
     st.dataframe(views.style_trend(views.trend_table(points)), hide_index=True, width="stretch")
-    for caveat in trend.data["caveats"]:
-        st.caption(caveat)
+    if trend.data["caveats"]:
+        with st.expander("About this chart"):
+            for caveat in trend.data["caveats"]:
+                st.caption(caveat)
 
 # ---- 3. compare -------------------------------------------------------------------------------------
 
@@ -145,11 +143,12 @@ st.markdown(
     unsafe_allow_html=True,
 )
 st.markdown(style.kpi_row(views.comparison_tiles(summary)), unsafe_allow_html=True)
-st.caption(views.risk_move_text(summary))
 
 if result["changes"]:
     st.dataframe(views.style_changes(views.changes_table(result["changes"])), hide_index=True, width="stretch")
 else:
     st.write("No test changed between these two scans.")
-for caveat in result["caveats"]:
-    st.caption(caveat)
+if result["caveats"]:
+    with st.expander("About this comparison"):
+        for caveat in result["caveats"]:
+            st.caption(caveat)

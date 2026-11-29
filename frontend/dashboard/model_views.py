@@ -100,12 +100,6 @@ def reliability_table(bins: list[dict]) -> pd.DataFrame:
     )
 
 
-def reliability_chart_data(bins: list[dict]) -> pd.DataFrame:
-    """Stated confidence versus how often the model was right; a perfectly honest model has equal bars."""
-    return pd.DataFrame(
-        {"Stated confidence": [b["mean_confidence"] for b in bins], "Actual accuracy": [b["accuracy"] for b in bins]},
-        index=[b["range"] for b in bins],
-    )
 
 
 # Before and after calibration are two series: told apart by colour AND by line style and marker (dashed + hollow vs solid + filled),

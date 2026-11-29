@@ -82,8 +82,8 @@ class AnthropicProvider:
         self._timeout, self._max_output_tokens, self._max_input_chars = timeout, max_output_tokens, max_input_chars
         self._transport = transport
         # Verify the server against the operating system's certificate store, not Python's bundled list.
-        # On networks that inspect and re-sign secure traffic, only the system store contains that
-        # certificate. Verification stays fully ON: the certificate and the host name are still checked.
+        # On networks that inspect and re-sign secure traffic, only the system store contains that certificate.
+        # Verification stays fully ON: the certificate and the host name are still checked.
         self._ssl_context = ssl.create_default_context()
 
     def __repr__(self) -> str:  # never show the key

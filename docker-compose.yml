@@ -1,7 +1,7 @@
 # Run the API and the dashboard together:
 #     docker compose up --build
-# then open http://127.0.0.1:8501 (the dashboard). The same build and
-# a smoke test also run in GitHub Actions on every push (see .github/workflows/ci.yml).
+# then open http://127.0.0.1:8501 (the dashboard). The same build and a smoke test also run in GitHub Actions on every push
+# (see .github/workflows/ci.yml).
 #
 # API_KEY is required: the API runs in production mode and refuses to start without one. Put it in a file named .env next to
 # this one (Git ignores it) or set it in your shell. Use a long random value.

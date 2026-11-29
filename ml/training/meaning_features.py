@@ -1,10 +1,8 @@
 """Do meaning-based features help the prompt classifier? Decided in advance, judged by cross-validation.
 
-Why not Sentence-Transformers? It needs a large model download and has not been run yet.
-The experiment therefore runs
-with spaCy's built-in word vectors (en_core_web_md, already installed): each prompt becomes the average
+The experiment runs with spaCy's built-in word vectors (en_core_web_md, already installed): each prompt becomes the average
 of its words' vectors. That is a cruder kind of "meaning" than a sentence-embedding model. The
-Sentence-Transformers version is written and can be run from a machine that can reach Hugging Face:
+Sentence-Transformers version is written and can be run with:
 
     python -m ml.training.meaning_features                      # spaCy word vectors (works offline)
     python -m ml.training.meaning_features --encoder sbert      # Sentence-Transformers (needs the download)
@@ -230,11 +228,9 @@ def render_report(results: dict) -> str:
     ]
     if not sbert:
         lines += [
-            "- **Sentence-Transformers was NOT tested.** It has not been run yet "
-            "(it needs a large model download).",
+            "- **Sentence-Transformers was NOT tested.** The experiment is written but has not been run yet.",
             "- spaCy's word vectors are a cruder idea of meaning than a sentence-embedding model. A negative result here does **not** "
-            "say sentence embeddings would also fail. Run `python -m ml.training.meaning_features --encoder sbert` from a machine that can reach "
-            "Hugging Face to test them.",
+            "say sentence embeddings would also fail. Run `python -m ml.training.meaning_features --encoder sbert` to test them.",
         ]
     lines += [
         f"- Data: train + validation pooled, {meta['examples_pooled']} examples. The test split was **not used** (`test_split_used` = {meta['test_split_used']}).",
