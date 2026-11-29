@@ -100,3 +100,13 @@ def test_the_docker_job_gives_the_smoke_test_a_read_only_key_that_differs_from_t
     assert env["API_READ_KEY"].startswith("ci-smoke-read-key") and env["API_READ_KEY"] != env["API_KEY"]
     smoke = [s["run"] for s in workflow["jobs"]["docker"]["steps"] if "docker_smoke.py" in s.get("run", "")]
     assert smoke and '--read-key "$API_READ_KEY"' in smoke[0]
+
+
+def test_the_docker_job_reports_peak_memory_after_the_smoke_test_without_blocking(workflow):
+    steps = workflow["jobs"]["docker"]["steps"]
+    runs = [s.get("run", "") for s in steps]
+    smoke = next(i for i, r in enumerate(runs) if "docker_smoke.py" in r)
+    report = next(i for i, r in enumerate(runs) if "report_container_memory.py" in r)
+    cleanup = next(i for i, r in enumerate(runs) if "down -v" in r)
+    assert smoke < report < cleanup  # after the scans have run, before the containers are removed
+    assert steps[report]["if"] == "success() || failure()"
