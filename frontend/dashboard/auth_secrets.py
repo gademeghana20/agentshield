@@ -33,7 +33,9 @@ def _toml(value: str) -> str:
 def build_secrets_toml(env: Mapping[str, str]) -> str | None:
     """The secrets file text, or None when sign-in is not configured. Raises AuthConfigError for a setting that is present but unsafe."""
     values = {name: env.get(name, "").strip() for name in REQUIRED}
-    if not any(values.values()):
+    # The Google client is what the owner adds by hand. Without any part of it, sign-in is simply not set up yet, even if the host
+    # already supplies the cookie secret and the redirect address (render.yaml does): write nothing, and the dashboard stays demo-only.
+    if not (values["AUTH_GOOGLE_CLIENT_ID"] or values["AUTH_GOOGLE_CLIENT_SECRET"]):
         return None
     missing = [name for name, value in values.items() if not value]
     if missing:
@@ -79,7 +81,7 @@ def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None) ->
     try:
         text = build_secrets_toml(os.environ if env is None else env)
         if text is None:
-            print("sign-in is not configured (no AUTH_* settings); nothing written")
+            print("sign-in is not configured (no Google client settings); nothing written")
             return 0
         changed = write_secrets(text, args.path, args.overwrite)
     except AuthConfigError as error:

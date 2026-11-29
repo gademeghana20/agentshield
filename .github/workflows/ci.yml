@@ -130,7 +130,9 @@ jobs:
           docker build --build-arg SERVICE=api -t render-api .
           docker build --build-arg SERVICE=dashboard -t render-dashboard .
           docker run -d --name render-api -e PORT=10000 -e API_KEY="$API_KEY" -p 127.0.0.1:18000:10000 render-api
-          docker run -d --name render-dashboard -e PORT=10000 -p 127.0.0.1:18501:10000 render-dashboard
+          # with the two sign-in settings render.yaml supplies before the owner adds a Google client (it must still start, demo-only)
+          docker run -d --name render-dashboard -e PORT=10000 -e AUTH_COOKIE_SECRET=ci-cookie-secret-not-a-secret \
+            -e AUTH_REDIRECT_URI=https://agentshield-dashboard.onrender.com/oauth2callback -p 127.0.0.1:18501:10000 render-dashboard
           for url in http://127.0.0.1:18000/health http://127.0.0.1:18501/_stcore/health; do
             for i in $(seq 1 60); do curl -fsS "$url" >/dev/null 2>&1 && break; sleep 3; done
             echo "$url -> $(curl -fsS "$url")"

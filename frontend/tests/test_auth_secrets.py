@@ -34,6 +34,19 @@ def test_awkward_characters_in_a_secret_survive_the_round_trip(nasty):
     assert parsed["client_secret"] == nasty and parsed["cookie_secret"] == nasty + "-padding-to-be-long-enough"
 
 
+def test_the_hosts_part_alone_is_not_sign_in_yet():
+    """render.yaml supplies the cookie secret and the redirect address; until the owner adds the Google client, nothing is written."""
+    host_part = {"AUTH_COOKIE_SECRET": GOOD["AUTH_COOKIE_SECRET"], "AUTH_REDIRECT_URI": GOOD["AUTH_REDIRECT_URI"]}
+    assert secrets.build_secrets_toml(host_part) is None
+
+
+@pytest.mark.parametrize("given", ["AUTH_GOOGLE_CLIENT_ID", "AUTH_GOOGLE_CLIENT_SECRET"])
+def test_half_a_google_client_is_still_an_error(given):
+    env = {"AUTH_COOKIE_SECRET": GOOD["AUTH_COOKIE_SECRET"], "AUTH_REDIRECT_URI": GOOD["AUTH_REDIRECT_URI"], given: GOOD[given]}
+    with pytest.raises(secrets.AuthConfigError, match="missing"):
+        secrets.build_secrets_toml(env)
+
+
 def test_a_partly_configured_setup_names_the_missing_settings_and_no_values():
     env = {k: v for k, v in GOOD.items() if k != "AUTH_COOKIE_SECRET"}
     with pytest.raises(secrets.AuthConfigError) as error:
