@@ -30,14 +30,14 @@ def test_the_jobs_may_only_read_the_repository_and_use_no_secrets(workflow):
     assert "secrets." not in WORKFLOW.read_text(encoding="utf-8")
 
 
-def test_the_four_jobs_exist_and_have_time_limits(workflow):
-    assert set(workflow["jobs"]) == {"lint-and-test", "regression-checks", "dependency-audit", "docker"}
+def test_the_five_jobs_exist_and_have_time_limits(workflow):
+    assert set(workflow["jobs"]) == {"lint-and-test", "regression-checks", "dependency-audit", "docker", "postgres"}
     assert all("timeout-minutes" in job for job in workflow["jobs"].values())
 
 
 def test_only_the_audit_may_fail_without_blocking(workflow):
     blocking = {name for name, job in workflow["jobs"].items() if not job.get("continue-on-error")}
-    assert blocking == {"lint-and-test", "regression-checks", "docker"}
+    assert blocking == {"lint-and-test", "regression-checks", "docker", "postgres"}
 
 
 def test_every_action_is_pinned_to_a_version_not_a_branch(workflow):
@@ -110,3 +110,14 @@ def test_the_docker_job_reports_peak_memory_after_the_smoke_test_without_blockin
     cleanup = next(i for i, r in enumerate(runs) if "down -v" in r)
     assert smoke < report < cleanup  # after the scans have run, before the containers are removed
     assert steps[report]["if"] == "success() || failure()"
+
+
+def test_the_postgres_job_uses_a_pinned_throwaway_database_and_cannot_silently_skip(workflow):
+    job = workflow["jobs"]["postgres"]
+    service = job["services"]["postgres"]
+    assert service["image"] == "postgres:16"  # a version, never "latest"
+    assert "test" in service["env"]["POSTGRES_DB"]  # the tests refuse any database without "test" in its name
+    assert job["env"]["TEST_POSTGRES_REQUIRED"] == "1"
+    assert job["env"]["TEST_POSTGRES_URL"].endswith("/" + service["env"]["POSTGRES_DB"])
+    assert service["env"]["POSTGRES_PASSWORD"].startswith("ci-only")
+    assert any("test_postgres.py" in step.get("run", "") for step in job["steps"])

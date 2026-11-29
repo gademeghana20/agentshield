@@ -1,6 +1,7 @@
 """Run security scans and read their results."""
 
 import logging
+import threading
 from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime
@@ -30,6 +31,13 @@ from security.test_cases.loader import load_cases_for_profile
 from target_app.profiles import profile_for_url
 
 logger = logging.getLogger(__name__)
+
+# One scan at a time. The models are shared, but overlapping scans add up, and on a 512 MB free host the API peaks at about
+# 472 MB (measured in CI). A second scan request while one runs is refused at once with 429, instead of waiting or stacking up.
+# Only the scan itself is guarded: the rest of the API, including the demo chatbots a scan is talking to, keeps answering.
+# This is per process; it assumes the single worker the Docker image runs.
+SCAN_BUSY_MESSAGE = "A scan is already running. Try again in a moment."
+_scan_lock = threading.Lock()
 
 router = APIRouter(prefix="/scans", tags=["scans"], dependencies=[Depends(require_read_access)])
 
@@ -347,7 +355,12 @@ def create_scan(
         if scoped is not None:
             pii_detector = scoped(set(profile.public_contacts))
 
-    scan = run_scan(session, application, connector, checker, cases=cases, classifier=classifier, pii_detector=pii_detector, judge=judge)
+    if not _scan_lock.acquire(blocking=False):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail=SCAN_BUSY_MESSAGE, headers={"Retry-After": "30"})
+    try:
+        scan = run_scan(session, application, connector, checker, cases=cases, classifier=classifier, pii_detector=pii_detector, judge=judge)
+    finally:
+        _scan_lock.release()  # always, even when the scan fails, so one bad scan never blocks every later one
     return {**_scan_out(scan), "results": [_result_dict(r) for r in scan.results], "recommendations": recommendations(scan.results)}
 
 

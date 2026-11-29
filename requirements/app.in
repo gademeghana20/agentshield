@@ -21,5 +21,5 @@ spacy
 # The spaCy model the personal-data finder uses. A direct download with a checksum (it is not on PyPI).
 en_core_web_md @ https://github.com/explosion/spacy-models/releases/download/en_core_web_md-3.8.0/en_core_web_md-3.8.0-py3-none-any.whl#sha256=5e6329fe3fecedb1d1a02c3ea2172ee0fede6cea6e4aefb6a02d832dba78a310
 
-# Not listed on purpose: psycopg. It is only needed if DATABASE_URL points at PostgreSQL (the default is a local SQLite file).
-# If you do that, install it yourself:  pip install "psycopg[binary]"
+# The PostgreSQL driver, for a hosted database such as Neon (DATABASE_URL=postgresql://...). The default is still a local SQLite file.
+psycopg[binary]

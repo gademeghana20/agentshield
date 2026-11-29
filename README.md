@@ -234,6 +234,28 @@ Limits, stated plainly:
 - A demo visitor sees the same shared data as everyone else; there are no per-user histories.
 - The demo viewer has been tested with simulated sessions and a real local server, not on a public deployment.
 
+## Database: SQLite on a laptop, PostgreSQL (Neon) when hosted
+
+`DATABASE_URL` decides. By default it is a SQLite file in the project folder. A hosted copy uses PostgreSQL, because free hosts wipe local
+files when a service restarts or sleeps. The driver (`psycopg`) is installed with the app, and a plain `postgresql://...` address is
+accepted as given. The API brings the database up to date (Alembic migrations) every time it starts.
+
+**Connecting Neon** (free plan, no card; in your personal account): create a project, copy its connection string (it ends in
+`?sslmode=require`), and set it as `DATABASE_URL` on the API service. Nothing else changes.
+
+**How PostgreSQL is tested:** `backend/tests/test_postgres.py` runs the migrations up, down and up again, real scans of all three demo
+chatbots (same results as on SQLite, and the committed security baseline still holds), every read endpoint, duplicate names, Unicode
+and timestamps, against a real PostgreSQL 16. The CI `postgres` job runs it on every push against a throwaway database. Locally it is
+skipped unless `TEST_POSTGRES_URL` points at a disposable database, and it **refuses any database whose name does not contain "test"**,
+because it wipes what it is given. (For a local test database, `pip install pgserver` in a separate environment runs PostgreSQL as an ordinary user.)
+
+**Why the hosting plan looks the way it does (measured, not guessed):** free hosting tiers give 512 MB. In CI the API container peaked at
+**472 MB** after scanning all three chatbots, with spaCy's medium model. The small model would use about 300 MB but flagged harmless text as
+names (2 more false alarms on 30 clean test texts, 6 of 63 demo answers) and failed the security baseline, so it was not adopted.
+Leaving out unused spaCy components saved about 2 MB, and limiting glibc's memory pools saved about 3 MB, so neither was kept.
+To protect the remaining headroom, **only one scan runs at a time**: a second request while one is running gets `429` with
+"A scan is already running. Try again in a moment." (the rest of the API, including the demo chatbots, keeps answering).
+
 ## Run with Docker
 
 `Dockerfile` builds two small images from one file: `api` (the engine, the classifier model and the database migrations) and `dashboard` (the screens only; it holds no model and has no database access). `docker-compose.yml` runs both.

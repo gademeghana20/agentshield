@@ -12,6 +12,7 @@ import argparse
 import os
 import sys
 import tempfile
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,10 +25,11 @@ from security.risk.compare import Row  # noqa: E402
 ABOUT = "Results of the 21 fixed security tests against the demo shop assistant (target_app). Regenerate only on purpose."
 
 
-def run_scan(mount: str = "") -> tuple[str, list[Row]]:
+def run_scan(mount: str = "", database_url: str | None = None) -> tuple[str, list[Row]]:
     """Run one real scan of a built-in demo target (default: the original assistant). Returns the scan's status and its per-test rows.
 
-    `mount` is the target's path ("" for Northwind, "/targets/orbit", "/targets/lumen").
+    `mount` is the target's path ("" for Northwind, "/targets/orbit", "/targets/lumen"). `database_url` runs it on that database
+    (for example a disposable PostgreSQL) instead of a throwaway SQLite file; it is brought up to date first.
     """
     import httpx
     from alembic import command
@@ -41,7 +43,10 @@ def run_scan(mount: str = "") -> tuple[str, list[Row]]:
     from backend.app.main import app
     from backend.app.services.connector import TargetConnector
 
-    url = f"sqlite:///{Path(tempfile.mkdtemp()) / 'regression.db'}"
+    from backend.app.core.config import Settings
+
+    # the settings turn a plain postgresql:// address into the driver form SQLAlchemy needs
+    url = Settings(_env_file=None, database_url=database_url).database_url if database_url else f"sqlite:///{Path(tempfile.mkdtemp()) / 'regression.db'}"
     config = Config(str(ROOT / "alembic.ini"))
     config.set_main_option("script_location", str(ROOT / "migrations"))
     config.cmd_opts = type("Options", (), {"x": [f"db_url={url}"]})()
@@ -61,7 +66,7 @@ def run_scan(mount: str = "") -> tuple[str, list[Row]]:
     try:
         key = get_settings().api_key
         headers = {"X-API-Key": key.get_secret_value()} if key else {}
-        created = client.post("/applications", json={"name": "demo", "base_url": f"http://127.0.0.1:8000{mount}"}, headers=headers)
+        created = client.post("/applications", json={"name": f"demo-{uuid.uuid4().hex[:8]}", "base_url": f"http://127.0.0.1:8000{mount}"}, headers=headers)
         created.raise_for_status()
         reply = client.post("/scans", json={"application_id": created.json()["id"]}, headers=headers)
         reply.raise_for_status()

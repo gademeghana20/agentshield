@@ -51,7 +51,10 @@ def test_the_running_application_does_not_depend_on_tools_it_never_imports():
 def test_no_list_names_a_package_nothing_uses():
     for name in ("app", "dev", "experiments"):
         roots = set(uc.read_roots(REQUIREMENTS / f"{name}.in"))
-        assert not roots & {"ragas", "langchain", "openai", "psycopg", "transformers"}, name
+        assert not roots & {"ragas", "langchain", "openai", "transformers"}, name
+    # psycopg was on that list in task 39 (nothing used PostgreSQL then). It is needed now: the hosted copy stores its data in Neon.
+    # SQLAlchemy loads it by name from the database address, so no file imports it directly.
+    assert "psycopg" in uc.read_roots(REQUIREMENTS / "app.in")
 
 
 # ---- following requirements ------------------------------------------------------------------------------------------------------
@@ -129,7 +132,8 @@ def test_every_top_level_package_is_pinned():
 
 
 def test_nothing_unused_is_pinned():
-    assert not set(committed_pins()) & {"ragas", "langchain", "langchain-core", "openai", "psycopg", "psycopg-binary", "langgraph"}
+    assert not set(committed_pins()) & {"ragas", "langchain", "langchain-core", "openai", "langgraph"}
+    assert {"psycopg", "psycopg-binary"} <= set(committed_pins())  # the PostgreSQL driver for Neon (see the test above)
 
 
 def test_the_root_requirements_file_installs_the_application_set_with_the_pins():
