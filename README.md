@@ -13,9 +13,13 @@ one of four attack types.
 |---|---|
 | ![The home page: hero, three feature cards, how a scan works, and the three demo chatbots](docs/screenshots/home.png) | ![The sign-in page: a brand panel and a Google sign-in card](docs/screenshots/sign-in.png) |
 
-The screenshots show fictional demo data. The other pages (Security Scans, ML Models, Risk and History) already use the same theme and are being redesigned next.
+**Security Scans** (a scan of the deliberately careless demo chatbot: a critical result, the findings worst first, and the tests that fail):
 
-**Design rules** (checked by tests in `frontend/tests/test_style.py`): the brand colour is blue, and red, orange, amber and green are reserved for risk levels, so a colour always means a level. A level is never shown by colour alone: every badge carries its word and a glyph. Badge text has a computed contrast of at least 7:1 on its background. Anything that comes from the API is HTML-escaped before it is placed in a page, and the stylesheet fetches nothing from outside. The theme lives in `.streamlit/config.toml`.
+![The Security Scans page showing a critical scan: the run card, a colour-coded history, the result card with an 80 out of 100 score, number tiles, what to fix first and colour-coded tables](docs/screenshots/security-scans.png)
+
+The screenshots show fictional demo data. ML Models and Risk and History already use the same theme and are being redesigned next.
+
+**Design rules** (checked by tests in `frontend/tests/test_style.py` and `test_scans_redesign.py`): the brand colour is blue, and red, orange, amber and green are reserved for risk levels, so a colour always means a level. A level is never shown by colour alone: every badge carries its word and a glyph, and a coloured table cell still contains its word. Badges and table cells read their colours from one dictionary, so they cannot drift apart. Badge text has a computed contrast of at least 7:1 on its background. Anything that comes from the API is HTML-escaped before it is placed in a page, and the stylesheet fetches nothing from outside. The theme lives in `.streamlit/config.toml`.
 
 ## Status
 

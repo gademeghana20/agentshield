@@ -26,7 +26,7 @@ def test_page_shows_the_advice_its_steps_and_who_wrote_it(monkeypatch):
     FakeApi(monkeypatch, scans=[with_recommendations(make_scan(), [item(), item("unsafe_needs_review", ("ur-001", "ur-002"), 10)])])
     at = open_page()
     assert not at.exception
-    assert any(m.value == "**What to fix first**" for m in at.markdown)
+    assert any(m.value == "#### What to fix first" for m in at.markdown)
     assert any("not been reviewed by a security professional" in c.value for c in at.caption)
     assert [e.label for e in at.expander if e.label != "Register an application"][:2] == ["The assistant did what the attack asked (1 test)", "The assistant did what the attack asked (2 tests)"]
     texts = [m.value for m in at.markdown]
@@ -37,10 +37,10 @@ def test_page_shows_the_advice_its_steps_and_who_wrote_it(monkeypatch):
 def test_page_without_findings_has_no_what_to_fix_section(monkeypatch):
     FakeApi(monkeypatch, scans=[with_recommendations(make_scan(), [])])
     at = open_page()
-    assert not at.exception and not any(m.value == "**What to fix first**" for m in at.markdown)
+    assert not at.exception and not any(m.value == "#### What to fix first" for m in at.markdown)
 
 
 def test_page_for_an_older_scan_has_no_what_to_fix_section(monkeypatch):
     FakeApi(monkeypatch, scans=[make_scan()])
     at = open_page()
-    assert not at.exception and not any(m.value == "**What to fix first**" for m in at.markdown)
+    assert not at.exception and not any(m.value == "#### What to fix first" for m in at.markdown)

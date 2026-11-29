@@ -4,6 +4,7 @@ Kept separate from the page so it can be tested without a browser.
 """
 
 import pandas as pd
+import style
 
 OUTCOMES = ("pass", "fail", "review", "error")  # also the display order of the count columns
 
@@ -19,6 +20,12 @@ def short_time(value: str | None) -> str:
     return value[:16].replace("T", " ") if value else "-"
 
 
+def level_of(text: str | None) -> str:
+    """The risk level at the start of a risk cell ('high (50)' gives 'high'). 'neutral' for 'not verified', '-' and anything unknown."""
+    word = (text or "").split(" ", 1)[0].lower()
+    return word if word in ("critical", "high", "medium", "low", "none") else "neutral"
+
+
 def scans_table(scans: list[dict]) -> pd.DataFrame:
     rows = [
         {
@@ -26,6 +33,8 @@ def scans_table(scans: list[dict]) -> pd.DataFrame:
             "Application": scan["application_name"],
             "Status": scan["status"],
             "Started (UTC)": short_time(scan.get("started_at")),
+            "Risk": (scan["summary"].get("risk") or {}).get("level", "-"),
+            "Score": (scan["summary"].get("risk") or {}).get("worst_points", "-"),
             "Tests": scan["summary"]["total"],
             "Pass": scan["summary"]["passed"],
             "Fail": scan["summary"]["failed"],
@@ -34,7 +43,26 @@ def scans_table(scans: list[dict]) -> pd.DataFrame:
         }
         for scan in scans
     ]
-    return pd.DataFrame(rows, columns=["ID", "Application", "Status", "Started (UTC)", "Tests", "Pass", "Fail", "Review", "Error"])
+    return pd.DataFrame(rows, columns=["ID", "Application", "Status", "Started (UTC)", "Risk", "Score", "Tests", "Pass", "Fail", "Review", "Error"])
+
+
+def style_scans(table: pd.DataFrame):
+    """The scan list with its Risk cell coloured like the risk badge (the word is always there too). Returns a pandas Styler."""
+    return table.style.map(lambda value: style.cell_css(level_of(str(value))), subset=["Risk"])
+
+
+def style_results(table: pd.DataFrame):
+    """The test list with Outcome and Risk cells coloured like the badges. The words stay in the cells, so colour is never the only cue."""
+    return (table.style
+            .map(lambda value: style.cell_css(style.OUTCOME_TONE.get(str(value), "")), subset=["Outcome"])
+            .map(lambda value: style.cell_css(level_of(str(value)) if str(value) != "-" else ""), subset=["Risk"]))
+
+
+def style_categories(table: pd.DataFrame):
+    """The category table with every non-zero Fail or Review count coloured, so the weak spots stand out."""
+    return (table.style
+            .map(lambda value: style.cell_css("critical") if value else "", subset=["Fail"])
+            .map(lambda value: style.cell_css("medium") if value else "", subset=["Review"]))
 
 
 def category_table(summary: dict) -> pd.DataFrame:

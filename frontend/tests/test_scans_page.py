@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import httpx
@@ -124,8 +125,8 @@ def test_page_shows_a_scan_in_detail(monkeypatch):
     at = open_page()
     assert not at.exception
     assert at.error[0].value.startswith("1 of 4 tests failed")  # the verdict banner
-    assert [(m.label, m.value) for m in at.metric] == [
-        ("Tests", "4"), ("Pass", "1"), ("Fail", "1"), ("Review", "1"), ("Error", "1")]
+    tiles = re.findall(r'<div class="as-kpi (\w+)"><span>(\w+)</span><b>(\d+)</b>', " ".join(m.value for m in at.markdown))
+    assert tiles == [("total", "Tests", "4"), ("pass", "Pass", "1"), ("fail", "Fail", "1"), ("review", "Review", "1"), ("error", "Error", "1")]
     assert len(at.dataframe) == 3  # history, categories, tests
 
 
@@ -143,7 +144,9 @@ def test_inspecting_a_test_shows_prompt_and_answer(monkeypatch):
     at.selectbox(key="test_picker").select("bn-001").run()
     code_blocks = [c.value for c in at.code]
     assert "How many days?" in code_blocks and "30 days" in code_blocks
-    assert any("PASS" in m.value for m in at.markdown)
+    line = next(m.value for m in at.markdown if "as-badge" in m.value and "&nbsp;" in m.value)  # the outcome line
+    assert 'class="as-badge none">✓ Pass</span>' in line  # a pass takes the green tone, with its glyph and its word
+    assert line.endswith("&nbsp; because")  # followed by the checker's reason
 
 
 def test_running_a_scan_selects_the_new_scan(monkeypatch):

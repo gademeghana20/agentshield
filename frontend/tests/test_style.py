@@ -130,3 +130,17 @@ def test_small_print_in_the_sidebar_is_readable_on_the_navy_background():
     rule = re.search(r'\[data-testid="stSidebar"\] \[data-testid="stCaptionContainer"\]\s*\{\s*color:\s*(#[0-9A-Fa-f]{6})', style.CSS)
     assert rule, "the sidebar caption colour is not set"
     assert contrast(rule.group(1), THEME["theme"]["sidebar"]["backgroundColor"]) >= 7.0
+
+
+def test_the_result_card_lists_findings_worst_first_whatever_order_they_arrive_in():
+    card = style.result_card("critical", 80, "T", "S", {"none": 1, "low": 2, "medium": 3, "high": 4, "critical": 5})
+    positions = [card.index(f"{count} {name}") for count, name in ((5, "critical"), (4, "high"), (3, "medium"), (2, "low"))]
+    assert positions == sorted(positions)
+    assert "1 none" not in card  # clean tests are not "findings"
+    assert "0 " not in style.result_card("low", 10, "T", "S", {"low": 1, "high": 0})  # a level with no findings is left out
+
+
+def test_the_result_card_escapes_its_title_and_subtitle_and_clamps_nothing_it_was_not_given():
+    card = style.result_card("low", 10, "<b>x</b>", "<i>y</i>", None)
+    assert "&lt;b&gt;" in card and "&lt;i&gt;" in card and "<b>x" not in card
+    assert "as-chips\"></div>" in card  # no findings and none unverified: an empty chip row, not a crash

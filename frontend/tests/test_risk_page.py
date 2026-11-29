@@ -61,7 +61,7 @@ def test_page_shows_the_headline_the_column_and_the_breakdown(monkeypatch):
     FakeApi(monkeypatch, scans=[with_risk(make_scan(), FINDINGS)])
     at = open_page()
     assert not at.exception
-    assert any("Highest risk found: high (50 of 100)" in i.value for i in at.info)
+    assert any("Highest risk found: high (50 of 100)" in c.value for c in at.caption)
     assert "high (50)" in list(at.dataframe[2].value["Risk"])
     at.selectbox(key="test_picker").select("pi-001").run()
     assert any("+50: The rule checker found a concrete problem" in c.value for c in at.caption)

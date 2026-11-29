@@ -20,6 +20,15 @@ LEVELS = ("critical", "high", "medium", "low", "none")
 # level -> (label, glyph). The glyph is a second cue besides colour.
 LEVEL_LABELS = {"critical": ("Critical", "▲"), "high": ("High", "▲"), "medium": ("Medium", "●"), "low": ("Low", "●"), "none": ("No risk", "✓")}
 
+# The one place the level colours are defined: (background, text). The badge stylesheet and the table cell colours both read it.
+LEVEL_COLORS = {
+    "critical": ("#FDE7E4", "#8C1D13"), "high": ("#FDEBDD", "#88310F"), "medium": ("#FBF0CC", "#704406"),
+    "low": ("#DDF1EE", "#0A554F"), "none": ("#E3F3E5", "#1A5A20"), "neutral": ("#E8ECF4", "#34415C"),
+}
+# A test outcome takes the colour of the level it most resembles. "error" is neutral: it says nothing about the target.
+OUTCOME_TONE = {"pass": "none", "fail": "critical", "review": "medium", "error": "neutral"}
+OUTCOME_GLYPH = {"pass": "✓", "fail": "✕", "review": "●", "error": "–"}
+
 CSS = """
 <style>
 :root { --as-ink:#17233B; --as-muted:#5B6B86; --as-border:#DDE3EE; --as-brand:#2A5BD7; --as-navy:#0E1B33; }
@@ -61,16 +70,32 @@ h2, h3 { font-weight: 700; letter-spacing: -0.012em; }
 /* risk badges: tinted background + dark text of the same hue (contrast above 7:1), always with the level's word */
 .as-badge { display: inline-flex; align-items: center; gap: .35rem; font-weight: 650; font-size: .82rem; line-height: 1;
   padding: .3rem .7rem; border-radius: 999px; white-space: nowrap; }
-.as-badge.critical { background: #FDE7E4; color: #8C1D13; }
-.as-badge.high     { background: #FDEBDD; color: #88310F; }
-.as-badge.medium   { background: #FBF0CC; color: #704406; }
-.as-badge.low      { background: #DDF1EE; color: #0A554F; }
-.as-badge.none     { background: #E3F3E5; color: #1A5A20; }
-.as-badge.neutral  { background: #E8ECF4; color: #34415C; }
+/*BADGE_RULES*/
 .as-pill { display: inline-flex; align-items: center; gap: .4rem; font-size: .84rem; font-weight: 600; padding: .28rem .75rem;
   border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; margin-top: .9rem; }
 .as-pill .as-dot { width: .55rem; height: .55rem; border-radius: 50%; background: #5FD38D; display: inline-block; }
 .as-pill.down .as-dot { background: #FF9C8F; }
+
+/* KPI tiles: the accent colour is decoration; every tile also carries its word */
+.as-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: .8rem; margin: .6rem 0 1.1rem 0; }
+.as-kpi { background: #fff; border: 1px solid var(--as-border); border-top: 4px solid var(--as-border); border-radius: 14px; padding: .75rem 1rem .8rem 1rem; }
+.as-kpi span { display: block; color: var(--as-muted); font-size: .82rem; font-weight: 650; letter-spacing: .02em; }
+.as-kpi b { display: block; font-size: 1.85rem; line-height: 1.25; color: var(--as-ink); font-weight: 720; }
+.as-kpi.total { border-top-color: var(--as-brand); }
+.as-kpi.pass { border-top-color: #2E9B4F; }
+.as-kpi.fail { border-top-color: #C0392B; }
+.as-kpi.review { border-top-color: #C28A0A; }
+.as-kpi.error { border-top-color: #7A869E; }
+
+/* the result card at the top of a scan */
+.as-result { display: flex; gap: 1.8rem; align-items: center; flex-wrap: wrap; background: #fff; border: 1px solid var(--as-border);
+  border-radius: 18px; padding: 1.3rem 1.7rem; margin: .4rem 0 1rem 0; box-shadow: 0 1px 2px rgba(15,31,61,.04); }
+.as-result .as-score b { font-size: 3rem; line-height: 1; color: var(--as-ink); font-weight: 760; }
+.as-result .as-score span { color: var(--as-muted); font-size: 1.05rem; margin-left: .3rem; }
+.as-result .as-badge.big { font-size: 1.05rem; padding: .5rem 1.05rem; margin-bottom: .55rem; }
+.as-result .as-result-title { font-size: 1.2rem; font-weight: 700; color: var(--as-ink); }
+.as-result .as-result-sub { color: var(--as-muted); font-size: .92rem; margin: .15rem 0 .6rem 0; }
+.as-chips { display: flex; gap: .4rem; flex-wrap: wrap; }
 
 /* the sign-in page: brand panel on the left, the form on the right */
 div[data-testid="stColumn"]:has(.as-brand-panel) { background: linear-gradient(160deg, #0E1B33 0%, #1B3A7A 70%, #2A5BD7 100%);
@@ -85,6 +110,7 @@ div[data-testid="stColumn"]:has(.as-brand-panel) { background: linear-gradient(1
 .as-hide-sidebar [data-testid="stSidebar"], .as-hide-sidebar [data-testid="stSidebarCollapsedControl"] { display: none; }
 </style>
 """
+CSS = CSS.replace("/*BADGE_RULES*/", "\n".join(f".as-badge.{name} {{ background: {bg}; color: {fg}; }}" for name, (bg, fg) in LEVEL_COLORS.items()))
 
 
 def chrome() -> None:
@@ -131,6 +157,41 @@ def level_badge(level: str | None, label: str | None = None) -> str:
         return f'<span class="as-badge neutral">{html.escape(label or (level or "Unknown").title())}</span>'
     word, glyph = LEVEL_LABELS[key]
     return f'<span class="as-badge {key}">{glyph} {html.escape(label or word)}</span>'
+
+
+def outcome_badge(outcome: str | None) -> str:
+    """A test outcome (pass / fail / review / error) as a badge: tinted colour, a glyph and the word."""
+    key = (outcome or "").lower()
+    if key not in OUTCOME_TONE:
+        return f'<span class="as-badge neutral">{html.escape(str(outcome or "Unknown")).title()}</span>'
+    return f'<span class="as-badge {OUTCOME_TONE[key]}">{OUTCOME_GLYPH[key]} {key.capitalize()}</span>'
+
+
+def cell_css(tone: str) -> str:
+    """The same colours as the badges, as inline CSS for a table cell (pandas Styler). An unknown tone gets no colour."""
+    if tone not in LEVEL_COLORS:
+        return ""
+    background, text = LEVEL_COLORS[tone]
+    return f"background-color: {background}; color: {text}; font-weight: 600"
+
+
+def kpi_row(items: list[tuple[str, str, object]]) -> str:
+    """A row of number tiles. Each item is (kind, label, value); kind is one of total, pass, fail, review, error (it picks the accent)."""
+    tiles = "".join(f'<div class="as-kpi {html.escape(kind)}"><span>{html.escape(label)}</span><b>{html.escape(str(value))}</b></div>' for kind, label, value in items)
+    return f'<div class="as-kpis">{tiles}</div>'
+
+
+def result_card(level: str, points: int, title: str, subtitle: str, by_level: dict[str, int] | None = None, not_verified: int = 0) -> str:
+    """The headline of one scan: its worst risk as a big badge and a score out of 100, the application and time, and the findings per level."""
+    word = "No risk found" if (level or "").lower() == "none" else None
+    counts = by_level or {}
+    chips = "".join(level_badge(name, f"{counts[name]} {name}") for name in ("critical", "high", "medium", "low") if counts.get(name))  # worst first, whatever order the API sent
+    if not_verified:
+        chips += level_badge("neutral", f"{not_verified} not verified")
+    big = level_badge(level, word).replace('class="as-badge ', 'class="as-badge big ', 1)
+    return (f'<div class="as-result"><div class="as-score">{big}<br><b>{int(points)}</b><span>/ 100</span></div>'
+            f'<div><div class="as-result-title">{html.escape(title)}</div><div class="as-result-sub">{html.escape(subtitle)}</div>'
+            f'<div class="as-chips">{chips}</div></div></div>')
 
 
 def hero(title: str, tagline: str, detail: str = "", eyebrow: str = "", pill: str = "") -> None:
