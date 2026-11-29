@@ -253,3 +253,10 @@ def test_a_compose_start_without_the_demo_settings_changes_nothing(compose):
     """Unset, both new settings are empty strings, which means 'off' (no read key and no demo)."""
     for name in ("API_READ_KEY", "DEMO_VIEWER"):
         assert str(compose["services"]["dashboard"]["environment"][name]).endswith(":-}"), name
+
+
+def test_the_api_image_limits_glibc_memory_pools_to_fit_a_512_mb_host():
+    """Measured in CI before this setting: the API peaked at 475 MB of a 512 MB free tier. Keep the setting unless a new measurement says otherwise."""
+    env = " ".join(instructions("api", "ENV"))
+    assert "MALLOC_ARENA_MAX=2" in env
+    assert "MALLOC_ARENA_MAX" not in " ".join(stages()["dashboard"])  # the experiment changes one thing: the API

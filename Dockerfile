@@ -33,8 +33,11 @@ COPY target_app ./target_app
 RUN mkdir /data && chown app:app /data
 VOLUME /data
 USER app
+# MALLOC_ARENA_MAX=2: glibc gives every thread its own memory pool by default, which inflates a threaded Python server's memory.
+# Two pools are plenty here. It changes how memory is reserved, not what the code does, and helps the API fit a 512 MB free host.
 ENV ENVIRONMENT=production \
-    DATABASE_URL=sqlite:////data/agentshield.db
+    DATABASE_URL=sqlite:////data/agentshield.db \
+    MALLOC_ARENA_MAX=2
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=5 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
