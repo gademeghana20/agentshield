@@ -38,7 +38,29 @@ def open_with(monkeypatch, real_info, data=None, error=None):
                                               ("folder_changed_since_registration", "error"), ("file_does_not_match_manifest", "error"),
                                               ("unavailable", "warning"), ("something_new", "warning")])
 def test_registry_banner_levels(state, level):
-    assert views.registry_banner(registry(state=state, message="m")) == (level, "m")
+    assert views.registry_banner(registry(state=state, message="m"), development=True) == (level, "m")
+
+
+def test_on_a_laptop_the_developer_sees_the_command():
+    message = "No model has been registered yet. Run: python -m ml.registry --register"
+    assert views.registry_banner(registry(state="not_registered", message=message), development=True)[1] == message
+
+
+def test_on_a_hosted_server_visitors_get_no_commands():
+    not_registered = registry(state="not_registered", message="No model has been registered yet. Run: python -m ml.registry --register")
+    assert views.registry_banner(not_registered, development=False) == ("info", views.NOT_KEPT_HERE)
+    changed = registry(state="folder_matches_older_version",
+                       message="The model folder matches version 1, not the current 2. If that was intended, register it with: python -m ml.registry --register")
+    level, text = views.registry_banner(changed, development=False)
+    assert level == "warning" and text == "The model folder matches version 1, not the current 2." and "python" not in text
+
+
+def test_the_environment_decides_when_not_told(monkeypatch):
+    message = "No model has been registered yet. Run: python -m ml.registry --register"
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    assert views.registry_banner(registry(state="not_registered", message=message))[1] == views.NOT_KEPT_HERE
+    monkeypatch.delenv("ENVIRONMENT")
+    assert views.registry_banner(registry(state="not_registered", message=message))[1] == message  # unset means a laptop
 
 
 def test_versions_table_marks_the_current_version():

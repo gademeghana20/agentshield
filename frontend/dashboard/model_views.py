@@ -4,6 +4,9 @@ Kept apart from the page so they can be tested without a browser. Every number s
 the API (`/classify/model` and `/classify`); nothing is typed in here.
 """
 
+import os
+import re
+
 import altair as alt
 import pandas as pd
 import style
@@ -192,9 +195,21 @@ REGISTRY_LEVEL = {
 REGRESSION_LEVEL = {"PASS": "success", "WARN": "warning", "FAIL": "error"}
 
 
-def registry_banner(registry: dict) -> tuple[str, str]:
-    """(level, message) for the registered-version banner. Unknown states are shown as warnings, never hidden."""
-    return REGISTRY_LEVEL.get(registry["state"], "warning"), registry["message"]
+NOT_KEPT_HERE = "The model's version records are kept on the machine it was trained on, not on this server."
+_COMMAND_HINT = re.compile(r"\s*(Run:|If that was intended, register it with:).*$", re.S)
+
+
+def registry_banner(registry: dict, development: bool | None = None) -> tuple[str, str]:
+    """(level, message) for the registered-version banner. Unknown states are shown as warnings, never hidden.
+
+    The registry's own messages end with a command for the developer ("Run: python -m ml.registry --register"). On a hosted server
+    (anything but ENVIRONMENT=development) visitors cannot run commands, so the hint is dropped, and "not registered" is said plainly."""
+    level, message = REGISTRY_LEVEL.get(registry["state"], "warning"), registry["message"]
+    if development is None:
+        development = os.environ.get("ENVIRONMENT", "development").strip().lower() == "development"
+    if not development:
+        message = NOT_KEPT_HERE if registry["state"] == "not_registered" else _COMMAND_HINT.sub("", message)
+    return level, message
 
 
 def versions_table(registry: dict) -> pd.DataFrame:
