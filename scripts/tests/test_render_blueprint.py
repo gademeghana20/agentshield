@@ -54,6 +54,20 @@ def test_the_demo_chatbots_are_called_on_the_port_the_api_listens_on():
     assert api["DEMO_TARGET_BASE_URL"]["value"] == f"http://127.0.0.1:{api['PORT']['value']}"
 
 
+def test_a_fresh_site_fills_itself_and_offers_the_demo():
+    assert env("agentshield-api")["SEED_DEMO_DATA"]["value"] == "true"
+    assert env("agentshield-dashboard")["DEMO_VIEWER"]["value"] == "true"
+
+
+def test_sign_in_settings_keep_secrets_and_emails_out_of_the_file():
+    dashboard = env("agentshield-dashboard")
+    assert dashboard["AUTH_COOKIE_SECRET"] == {"key": "AUTH_COOKIE_SECRET", "generateValue": True}
+    assert dashboard["AUTH_REDIRECT_URI"]["value"] == "https://agentshield-dashboard.onrender.com/oauth2callback"
+    for private in ("AUTH_GOOGLE_CLIENT_ID", "AUTH_GOOGLE_CLIENT_SECRET", "ALLOWED_EMAILS"):
+        assert private not in dashboard  # typed into Render by the owner
+    assert "@" not in (ROOT / "render.yaml").read_text(encoding="utf-8")  # no email address in the file
+
+
 def test_health_checks_point_at_each_programs_health_page():
     assert services()["agentshield-api"]["healthCheckPath"] == "/health"
     assert services()["agentshield-dashboard"]["healthCheckPath"] == "/_stcore/health"

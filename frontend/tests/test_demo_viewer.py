@@ -1,4 +1,4 @@
-"""The read-only demo viewer: who sees it, which key it uses, and that it can never write."""
+"""The demo viewer: who sees it, which key it uses, and that the only change it can make is a scan of a demo chatbot."""
 
 from pathlib import Path
 
@@ -94,7 +94,7 @@ def test_the_demo_is_offered_only_when_switched_on_and_a_read_key_exists(env, ex
 
 def test_the_sign_in_page_offers_the_demo_only_when_it_is_enabled(monkeypatch, api_calls):
     setup(monkeypatch, demo=True)
-    assert labels(run(user=SIGNED_OUT)) == ["Sign in with Google", "View the demo (read-only)"]
+    assert labels(run(user=SIGNED_OUT)) == ["Sign in with Google", "Try the demo"]
     monkeypatch.delenv("DEMO_VIEWER")
     assert labels(run(user=SIGNED_OUT)) == ["Sign in with Google"]
 
@@ -119,7 +119,7 @@ def test_clicking_view_the_demo_opens_the_dashboard_without_signing_in(monkeypat
     at = enter_demo(run(user=SIGNED_OUT))
     assert not at.exception
     assert any("Find out whether an AI chatbot can be tricked" in m.value for m in at.markdown)
-    assert any("Demo · read-only" in m.value for m in at.sidebar.markdown)
+    assert any('as-badge neutral">Demo<' in m.value for m in at.sidebar.markdown)
     assert "Exit demo" in [b.label for b in at.sidebar.button]
     assert not any("Sign in" in s.value for s in at.subheader)
 
@@ -129,20 +129,20 @@ def test_every_page_works_in_the_demo_and_says_so(monkeypatch, api_calls, page):
     setup(monkeypatch)
     at = run(page, user=SIGNED_OUT, flag=True)
     assert not at.exception, page
-    assert any("Demo · read-only" in m.value for m in at.sidebar.markdown), page
+    assert any('as-badge neutral">Demo<' in m.value for m in at.sidebar.markdown), page
 
 
 def test_exit_demo_returns_to_the_sign_in_page(monkeypatch, api_calls):
     setup(monkeypatch)
     at = enter_demo(run(user=SIGNED_OUT))
     at.sidebar.button(key=EXIT).click().run()
-    assert labels(at) == ["Sign in with Google", "View the demo (read-only)"]
+    assert labels(at) == ["Sign in with Google", "Try the demo"]
 
 
 def test_a_demo_only_server_offers_just_the_demo_when_sign_in_is_not_set_up(monkeypatch, api_calls):
     setup(monkeypatch, google=False)
     at = run(user=SIGNED_OUT)
-    assert labels(at) == ["View the demo (read-only)"]
+    assert labels(at) == ["Try the demo"]
     assert not any("locked" in e.value for e in at.error)
     assert any("not available on this server" in m.value for m in at.markdown)
     assert any("Find out whether" in m.value for m in enter_demo(run(user=SIGNED_OUT)).markdown)
@@ -189,11 +189,10 @@ def test_a_demo_session_with_no_read_key_sends_no_key_at_all_never_the_full_one(
 
 # ---- the demo cannot write ------------------------------------------------------------------------------------------------------
 
-def test_the_security_scans_page_hides_registering_and_running_in_the_demo(monkeypatch, api_calls):
+def test_the_security_scans_page_hides_registering_in_the_demo(monkeypatch, api_calls):
     setup(monkeypatch)
     at = run("pages/1_Security_Scans.py", user=SIGNED_OUT, flag=True)
-    assert "Run scan" not in labels(at) and not at.expander and not at.text_input
-    assert any("read-only demo" in i.value for i in at.info)
+    assert not at.expander and not at.text_input and "Add the demo chatbots" not in " ".join(labels(at))
     assert [method for method, *_ in api_calls if method != "GET"] == []  # not one write request was made
 
 
@@ -203,22 +202,29 @@ def test_a_member_still_sees_the_write_controls(monkeypatch, api_calls):
     assert any(e.label == "Register an application" for e in at.expander)
 
 
-def test_the_client_itself_refuses_every_write_in_a_demo_session(monkeypatch, api_calls):
+def test_the_client_itself_refuses_every_other_write_in_a_demo_session(monkeypatch, api_calls):
     """A second layer behind the hidden buttons (and behind the API's own 403): even a call made on purpose does not leave the process."""
     setup(monkeypatch)
     script = (
         "import streamlit as st\nimport api_client\nst.session_state['demo_viewer'] = True\n"
         "a = api_client.register_application('http://x', 'n', 'http://127.0.0.1:8000')\n"
-        "b = api_client.run_scan('http://x', 1)\n"
         "c = api_client._call('POST', 'http://x', '/anything-new', json={})\n"
         "d = api_client._call('DELETE', 'http://x', '/applications/1')\n"
-        "st.write(repr([(r.ok, r.error) for r in (a, b, c, d)]))\n"
+        "st.write(repr([(r.ok, r.error) for r in (a, c, d)]))\n"
     )
     at = AppTest.from_string(script).run()
     assert not at.exception
     results = eval(at.markdown[0].value)  # noqa: S307 (a list of tuples we just built ourselves)
-    assert all(ok is False and "read-only demo" in error for ok, error in results)
+    assert all(ok is False and error == api_client.DEMO_REFUSAL for ok, error in results)
     assert api_calls == []  # nothing was sent
+
+
+def test_a_demo_scan_is_sent_with_the_read_only_key(monkeypatch, api_calls):
+    """Starting a scan is allowed in the demo; the API decides with the read-only key (only the demo chatbots may be scanned)."""
+    setup(monkeypatch)
+    script = "import streamlit as st\nimport api_client\nst.session_state['demo_viewer'] = True\napi_client.run_scan('http://x', 1)"
+    assert not AppTest.from_string(script).run().exception
+    assert api_calls == [("POST", "/scans", READ)]
 
 
 def test_the_classifier_playground_is_allowed_in_the_demo(monkeypatch, api_calls):

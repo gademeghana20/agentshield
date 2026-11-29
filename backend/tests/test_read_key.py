@@ -11,7 +11,7 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.app.core import security
 from backend.app.core.config import Settings
-from backend.app.core.security import OPEN_PATHS, WRITE_OPERATIONS
+from backend.app.core.security import DEMO_SCAN, DEMO_SCAN_ONLY_MESSAGE, OPEN_PATHS, READ_ONLY_MESSAGE, WRITE_OPERATIONS
 from backend.app.database.session import get_engine, get_session
 from backend.app.main import app
 
@@ -73,11 +73,17 @@ def test_exactly_the_endpoints_that_change_state_need_the_full_key():
 # ---- the read-only key -----------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("method, path", sorted(WRITE_OPERATIONS))
-def test_the_read_only_key_is_refused_on_every_write_with_403_and_no_hint_about_the_full_key(client, both_keys, method, path):
+def test_the_read_only_key_is_refused_on_every_write_with_403_and_no_hint_about_the_full_key(client, both_keys, empty_database, method, path):
+    # the one exception, a scan of a built-in demo chatbot, is tested in test_demo_scans.py; application 1 does not exist here
     reply = request(client, method, path, READ)
     assert reply.status_code == 403, (method, path)
-    assert reply.json() == {"detail": "This key is read-only. It cannot register applications or run scans."}
+    expected = DEMO_SCAN_ONLY_MESSAGE if (method, path) == DEMO_SCAN else READ_ONLY_MESSAGE
+    assert reply.json() == {"detail": expected}
     assert FULL not in reply.text
+
+
+def test_the_demo_scan_is_the_only_exception_to_the_read_only_rule():
+    assert DEMO_SCAN in WRITE_OPERATIONS and DEMO_SCAN == ("POST", "/scans")
 
 
 @pytest.mark.parametrize("method, path", READS)

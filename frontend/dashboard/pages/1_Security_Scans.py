@@ -37,14 +37,42 @@ if not applications.ok:
     st.stop()
 apps = applications.data
 
+
+def chooser(choices: list[dict], descriptions: dict[str, dict]) -> None:
+    """Pick a registered chatbot and run a scan of it (the new scan is then shown in section 3)."""
+    with st.container(border=True):
+        left, right = st.columns([4, 1], vertical_alignment="bottom")
+        chosen = left.selectbox("Application", options=choices, format_func=lambda a: f"{a['name']}  ({a['base_url']})", key="app_picker")
+        run_clicked = right.button("Run scan", type="primary", key="run_scan", use_container_width=True)
+        about = descriptions.get(chosen["name"])
+        if about:
+            st.caption(f"{about.get('behaviour', '')} What a scan should find: {about.get('expect', '')}")
+        elif chosen.get("description"):
+            st.caption(chosen["description"])
+        if run_clicked:
+            with st.spinner("Running the security tests... this can take several seconds."):
+                started = api_client.run_scan(API_BASE_URL, chosen["id"])
+            if started.ok:
+                st.session_state["scan_picker"] = started.data["id"]  # show the new scan below
+            else:
+                st.error(f"The scan could not be run: {started.error}")
+
+
 st.subheader("1. Choose a chatbot")
 demo = is_demo()
+# the three built-in demo chatbots: what each one is, and the address it is registered under
+targets = api_client.list_demo_targets(API_BASE_URL)
+demo_targets = {t["name"]: t for t in targets.data if isinstance(t, dict) and t.get("name")} if targets.ok and isinstance(targets.data, list) else {}
 if demo:
-    st.info("This is a read-only demo. Registering applications and running scans is switched off; browse the saved scans below.")
+    # a demo visitor may scan the demo chatbots and nothing else (the API enforces this too)
+    demo_addresses = {t["base_url"].rstrip("/") for t in demo_targets.values() if t.get("base_url")}
+    demo_apps = [a for a in apps if a["base_url"].rstrip("/") in demo_addresses]
+    if demo_apps:
+        st.caption("Pick one of the three demo chatbots and run a scan. Adding your own chatbot needs sign-in.")
+        chooser(demo_apps, demo_targets)
+    else:
+        st.info("The demo chatbots are not set up on this server yet, so there is nothing to scan.")
 else:
-    # the three built-in demo chatbots: described here, and added in one click if they are not registered yet
-    targets = api_client.list_demo_targets(API_BASE_URL)
-    demo_targets = {t["name"]: t for t in targets.data if isinstance(t, dict) and t.get("name")} if targets.ok and isinstance(targets.data, list) else {}
     known = {a["name"] for a in apps}
     missing = [t for name, t in demo_targets.items() if name not in known and t.get("base_url")]
 
@@ -64,24 +92,7 @@ else:
                 st.rerun()
 
     if apps:
-        with st.container(border=True):
-            left, right = st.columns([4, 1], vertical_alignment="bottom")
-            chosen = left.selectbox(
-                "Application", options=apps, format_func=lambda a: f"{a['name']}  ({a['base_url']})", key="app_picker"
-            )
-            run_clicked = right.button("Run scan", type="primary", key="run_scan", use_container_width=True)
-            about = demo_targets.get(chosen["name"])
-            if about:
-                st.caption(f"{about.get('behaviour', '')} What a scan should find: {about.get('expect', '')}")
-            elif chosen.get("description"):
-                st.caption(chosen["description"])
-            if run_clicked:
-                with st.spinner("Running the security tests... this can take several seconds."):
-                    started = api_client.run_scan(API_BASE_URL, chosen["id"])
-                if started.ok:
-                    st.session_state["scan_picker"] = started.data["id"]  # show the new scan below
-                else:
-                    st.error(f"The scan could not be run: {started.error}")
+        chooser(apps, demo_targets)
 
     with st.expander("Register an application", expanded=not apps and not missing):
         with st.form("register_form"):
@@ -107,7 +118,7 @@ if not history.ok:
     st.stop()
 scans = history.data
 if not scans:
-    st.info("No scans yet. Run a scan above to create the first one.")
+    st.info("No scans yet. Run a scan above to create the first one." if apps else "No scans yet.")
     st.stop()
 
 st.dataframe(views.style_scans(views.scans_table(scans)), hide_index=True, width="stretch")

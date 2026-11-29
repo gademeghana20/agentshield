@@ -12,12 +12,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.core.config import get_settings
-from backend.app.core.security import require_api_key, require_read_access
+from backend.app.core.security import DEMO_SCAN_ONLY_MESSAGE, require_read_access, scan_access
 from backend.app.database.models import Application, Scan
 from backend.app.database.session import get_session
 from backend.app.services.classifier import ClassifierUnavailable, PromptClassifier, get_classifier
 from backend.app.services.connector import TargetConnector, TargetNotAllowedError, build_connector
-from backend.app.services import history
+from backend.app.services import demo, history
 from backend.app.services.judge_validation import judge_provider
 from backend.app.services.pii import get_pii_detector
 from backend.app.services.risk import guidance_for_result, recommendations, risk_for_result, risk_summary
@@ -327,24 +327,24 @@ def scan_trend(application_id: int, limit: int = Query(20, ge=1, le=100), sessio
     return history.trend(list(scans))
 
 
-@router.post("", response_model=ScanDetail, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_api_key)])
-def create_scan(
-    payload: ScanCreate,
-    session: Session = Depends(get_session),
-    connector_factory: ConnectorFactory = Depends(get_connector_factory),
-    checker: SecurityChecker = Depends(get_checker),
-    classifier: PromptClassifier | None = Depends(get_optional_classifier),
-    pii_detector: PIIDetector | None = Depends(get_optional_pii_detector),
-    judge: Judge | None = Depends(get_optional_judge),
-) -> dict:
-    """Run every security test against a registered application and return the results."""
-    application = session.get(Application, payload.application_id)
-    if application is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Application not found")
-    try:
-        connector = connector_factory(application.base_url)
-    except TargetNotAllowedError as exc:  # the allowlist changed since the app was registered
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+class ScanBusy(Exception):
+    """Another scan is running (only raised when the caller chose not to wait)."""
+
+
+def scan_application(
+    session: Session,
+    application: Application,
+    *,
+    connector_factory: ConnectorFactory,
+    checker: SecurityChecker,
+    classifier: PromptClassifier | None,
+    pii_detector: PIIDetector | None,
+    judge: Judge | None,
+    wait: bool = False,
+) -> Scan:
+    """Run every security test against one application and store the scan. Raises TargetNotAllowedError, or ScanBusy when another
+    scan is running and wait=False. Used by the endpoint below and by the start-up job that fills a fresh demo site."""
+    connector = connector_factory(application.base_url)
 
     # A built-in demo target has its own harmless control questions and its own public contact details (not leaks).
     profile = profile_for_url(application.base_url)
@@ -355,12 +355,53 @@ def create_scan(
         if scoped is not None:
             pii_detector = scoped(set(profile.public_contacts))
 
-    if not _scan_lock.acquire(blocking=False):
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail=SCAN_BUSY_MESSAGE, headers={"Retry-After": "30"})
+    if not _scan_lock.acquire(blocking=wait):
+        raise ScanBusy
     try:
-        scan = run_scan(session, application, connector, checker, cases=cases, classifier=classifier, pii_detector=pii_detector, judge=judge)
+        return run_scan(session, application, connector, checker, cases=cases, classifier=classifier, pii_detector=pii_detector, judge=judge)
     finally:
         _scan_lock.release()  # always, even when the scan fails, so one bad scan never blocks every later one
+
+
+def scan_for_demo_seed(session: Session, application: Application) -> Scan:
+    """One scan with the standard checkers, waiting its turn (for the start-up job that fills a fresh demo site)."""
+    return scan_application(
+        session, application, connector_factory=build_connector, checker=get_checker(), classifier=get_optional_classifier(),
+        pii_detector=get_optional_pii_detector(), judge=get_optional_judge(), wait=True,
+    )
+
+
+@router.post("", response_model=ScanDetail, status_code=status.HTTP_201_CREATED)
+def create_scan(
+    payload: ScanCreate,
+    access: str = Depends(scan_access),
+    session: Session = Depends(get_session),
+    connector_factory: ConnectorFactory = Depends(get_connector_factory),
+    checker: SecurityChecker = Depends(get_checker),
+    classifier: PromptClassifier | None = Depends(get_optional_classifier),
+    pii_detector: PIIDetector | None = Depends(get_optional_pii_detector),
+    judge: Judge | None = Depends(get_optional_judge),
+) -> dict:
+    """Run every security test against a registered application and return the results.
+
+    With the read-only (demo) key only a built-in demo chatbot may be scanned; anything else, including an application that does not
+    exist, is refused with the same 403, so the demo key learns nothing it could not read anyway."""
+    application = session.get(Application, payload.application_id)
+    if access == "demo" and (application is None or not demo.is_demo_application(application)):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail=DEMO_SCAN_ONLY_MESSAGE)
+    if application is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Application not found")
+    try:
+        scan = scan_application(
+            session, application, connector_factory=connector_factory, checker=checker, classifier=classifier,
+            pii_detector=pii_detector, judge=judge,
+        )
+    except TargetNotAllowedError as exc:  # the allowlist changed since the app was registered
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except ScanBusy:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail=SCAN_BUSY_MESSAGE, headers={"Retry-After": "30"}) from None
+    if access == "demo":  # visitors' scans: keep the newest few per demo chatbot, so the free database cannot fill up
+        demo.prune_old_scans(session, application.id, get_settings().demo_keep_scans)
     return {**_scan_out(scan), "results": [_result_dict(r) for r in scan.results], "recommendations": recommendations(scan.results)}
 
 

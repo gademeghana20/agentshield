@@ -30,7 +30,8 @@ def free_port() -> int:
 def server(tmp_path_factory):
     port = free_port()
     env = {k: v for k, v in os.environ.items() if k not in ("ENVIRONMENT", "API_KEY", "DATABASE_URL")}
-    env.update(ENVIRONMENT="production", API_KEY=KEY, API_READ_KEY=READ_KEY, DATABASE_URL=f"sqlite:///{tmp_path_factory.mktemp('smoke') / 'smoke.db'}")
+    env.update(ENVIRONMENT="production", API_KEY=KEY, API_READ_KEY=READ_KEY, DATABASE_URL=f"sqlite:///{tmp_path_factory.mktemp('smoke') / 'smoke.db'}",
+               DEMO_TARGET_BASE_URL=f"http://127.0.0.1:{port}")  # where its own demo chatbots are, as in the container (port 8000 there)
     # the same two steps as the container's command: bring the database up to date, then start the API
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=ROOT, env=env, check=True, capture_output=True)
     process = subprocess.Popen([sys.executable, "-m", "uvicorn", "backend.app.main:app", "--host", "127.0.0.1", "--port", str(port)],
@@ -104,7 +105,8 @@ def test_the_smoke_test_checks_the_read_only_key_too(server, capsys):
     output = capsys.readouterr().out
     assert code == 0, output
     for step in ("the read-only key can read /scans", "the read-only key can classify a prompt", "the read-only key cannot register an application (403)",
-                 "the read-only key cannot run a scan (403)", "the refused writes changed nothing"):
+                 "the read-only key cannot scan anything but a demo chatbot (403)", "the refused scan changed nothing",
+                 "the read-only key can scan a demo chatbot"):
         assert f"PASS  {step}" in output, step
 
 

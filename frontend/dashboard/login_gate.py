@@ -78,7 +78,8 @@ def settings_from_env(env: Mapping[str, str] | None = None) -> AuthSettings:
 
 
 def demo_enabled(env: Mapping[str, str] | None = None) -> bool:
-    """The read-only demo viewer is offered only when the operator switched it on (DEMO_VIEWER=true) AND set a read-only API key for it.
+    """The demo viewer is offered only when the operator switched it on (DEMO_VIEWER=true) AND set a read-only API key for it.
+    With that key a visitor can read everything and scan the built-in demo chatbots, and nothing else (the API enforces it).
 
     Without the read-only key there is nothing safe for a demo session to use, so the demo stays off (fail closed).
     """
@@ -87,14 +88,14 @@ def demo_enabled(env: Mapping[str, str] | None = None) -> bool:
 
 
 def is_demo() -> bool:
-    """This session is a read-only demo viewer: the demo is enabled and this visitor chose it."""
+    """This session is a demo viewer: the demo is enabled and this visitor chose it."""
     return demo_enabled() and st.session_state.get(DEMO_FLAG) is True
 
 
 def _demo_sidebar() -> None:
     with st.sidebar:
-        st.markdown('<span class="as-badge neutral">Demo · read-only</span>', unsafe_allow_html=True)
-        st.caption("You are browsing saved demo data. Registering applications and running scans is switched off.")
+        st.markdown('<span class="as-badge neutral">Demo</span>', unsafe_allow_html=True)
+        st.caption("You can scan the three demo chatbots and explore the results. Adding your own chatbot needs sign-in.")
         if st.button("Exit demo", key="exit_demo"):
             st.session_state.pop(DEMO_FLAG, None)
             st.rerun()
@@ -134,12 +135,12 @@ def _sign_in_page(google: bool = True) -> None:
             st.caption("AgentShield only sees your name and verified email address.")
         else:
             st.subheader("Welcome")
-            st.write("Signing in is not available on this server, but you can explore a read-only demo.")
+            st.write("Signing in is not available on this server, but you can try the demo.")
         if demo_enabled():
             st.markdown("---")
             st.caption("Just looking?")
-            if st.button("View the demo (read-only)", use_container_width=True, key="enter_demo"):
-                st.session_state[DEMO_FLAG] = True  # a demo session only ever gets the read-only key (see api_client)
+            if st.button("Try the demo", use_container_width=True, key="enter_demo"):
+                st.session_state[DEMO_FLAG] = True  # a demo session only ever gets the read-only (demo) key (see api_client)
                 st.rerun()
     st.stop()
 

@@ -70,14 +70,16 @@ def _error_text(response: httpx.Response) -> str:
     return f"The API answered with status {response.status_code}"
 
 
-# The session-state key that marks a visitor as a read-only demo viewer (set by login_gate). A stray flag can only LOWER privilege.
+# The session-state key that marks a visitor as a demo viewer (set by login_gate). A stray flag can only LOWER privilege.
 DEMO_FLAG = "demo_viewer"
-# requests that only read or classify; every other request counts as a change, so a new endpoint is treated as a write by default
-_READ_ONLY_POSTS = frozenset({"/classify"})
+# what a demo session may send besides reads: classifying a prompt, and starting a scan (the API itself allows the demo key to scan only
+# the built-in demo chatbots). Every other request counts as a change, so a new endpoint is refused in a demo by default.
+_DEMO_POSTS = frozenset({"/classify", "/scans"})
+DEMO_REFUSAL = "This is a demo: adding your own chatbot needs sign-in."
 
 
 def in_demo_session() -> bool:
-    """True when the current Streamlit session is a read-only demo viewer. Outside a Streamlit run (tests, scripts) it is False."""
+    """True when the current Streamlit session is a demo viewer. Outside a Streamlit run (tests, scripts) it is False."""
     try:
         import streamlit as st
         from streamlit.runtime.scriptrunner import get_script_run_ctx
@@ -105,8 +107,8 @@ def _call(
     transport: httpx.BaseTransport | None = None,
     as_text: bool = False,
 ) -> ApiResult:
-    if in_demo_session() and method.upper() != "GET" and path not in _READ_ONLY_POSTS:
-        return ApiResult(ok=False, error="This is a read-only demo: registering applications and running scans is switched off.")
+    if in_demo_session() and method.upper() != "GET" and path not in _DEMO_POSTS:
+        return ApiResult(ok=False, error=DEMO_REFUSAL)
     try:
         with httpx.Client(base_url=base_url, timeout=timeout, transport=transport) as client:
             response = client.request(method, path, json=json, params=params, headers=_auth_headers())

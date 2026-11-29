@@ -235,17 +235,37 @@ def test_a_chatbot_of_your_own_shows_its_description_if_it_has_one(monkeypatch):
     assert "My support bot" in " ".join(c.value for c in open_page().caption)
 
 
-def test_the_demo_viewer_gets_no_button_to_add_chatbots_even_when_some_are_missing(monkeypatch):
-    fake = DemoApi(monkeypatch, apps=())
+def open_as_demo_visitor(monkeypatch):
     monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setenv("DEMO_VIEWER", "true")
     monkeypatch.setenv("API_READ_KEY", "read-key")
     monkeypatch.setattr(login_gate, "_secrets_have_auth", lambda: False)
     at = AppTest.from_file(PAGE, default_timeout=30)
     at.session_state[api_client.DEMO_FLAG] = True
-    at.run()
-    assert not at.exception and any("read-only demo" in i.value for i in at.info)
+    return at.run()
+
+
+def test_the_demo_viewer_gets_no_button_to_add_chatbots_even_when_some_are_missing(monkeypatch):
+    fake = DemoApi(monkeypatch, apps=())
+    at = open_as_demo_visitor(monkeypatch)
+    assert not at.exception and any("not set up on this server" in i.value for i in at.info)
     assert not [b for b in at.button if b.key in ("load_demos", "run_scan")] and fake.calls == []
+    assert not at.expander  # no "Register an application"
+
+
+def test_the_demo_viewer_can_scan_the_demo_chatbots_and_only_those(monkeypatch):
+    own = {"id": 9, "name": "Someone's own bot", "base_url": "http://localhost:9000", "description": None, "created_at": "x"}
+    demo_apps = [{**known_app(t), "id": i + 1} for i, t in enumerate(TARGETS)]
+    fake = DemoApi(monkeypatch, apps=[*demo_apps, own])
+    at = open_as_demo_visitor(monkeypatch)
+    assert not at.exception
+    picker = at.selectbox(key="app_picker")
+    assert len(picker.options) == 3 and not any("Someone's own bot" in o for o in picker.options)
+    assert not [b for b in at.button if b.key == "load_demos"] and not at.expander and not at.text_input
+    picker.select_index(1).run()
+    at.button(key="run_scan").click().run()
+    assert ("run_scan", 2) in fake.calls and not any(c[0] == "register" for c in fake.calls)
+    assert at.session_state["scan_picker"] == max(s["id"] for s in fake.scans)  # the new scan is shown
 
 
 # ---- the other checkers' notes --------------------------------------------------------------------------------------------------------

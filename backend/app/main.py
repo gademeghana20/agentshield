@@ -18,6 +18,7 @@ from backend.app.api import applications, classify, scans, target, targets
 from backend.app.core.config import get_settings
 from backend.app.core.logging_config import setup_logging
 from backend.app.database.session import check_connection, schema_state
+from backend.app.services import demo
 from backend.app.services.pii import warm_up_pii_detector
 
 settings = get_settings()
@@ -28,9 +29,12 @@ settings.check_production_ready()  # a public API without an API key must not st
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """When the API really starts (not in plain tests), load the slow models in the background."""
+    """When the API really starts (not in plain tests), load the slow models in the background, and fill a fresh demo site if asked."""
     if settings.warm_up_models:
         threading.Thread(target=warm_up_pii_detector, name="pii-warm-up", daemon=True).start()
+    if settings.seed_demo_data:
+        # waits until this API is serving (the scans call the demo chatbots over HTTP), then adds and scans what is missing
+        threading.Thread(target=demo.seed_when_ready, args=(scans.scan_for_demo_seed,), name="demo-data", daemon=True).start()
     yield
 
 

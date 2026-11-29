@@ -5,7 +5,7 @@
 It uses only the Python standard library. Each step prints PASS or FAIL; the first failure stops the run with exit code 1.
 What it checks: the API is healthy and its database is up to date, production mode is on (documentation pages hidden),
 actions that change things are refused without the key, a real scan of the demo assistant completes and matches the committed
-security baseline (the same gate as scripts/security_regression.py), reading is refused without the key, the read-only key (if given) can read but never write, the other two demo targets scan as planned, and the dashboard answers.
+security baseline (the same gate as scripts/security_regression.py), reading is refused without the key, the read-only key (if given) can read and scan a demo chatbot but nothing else, the other two demo targets scan as planned, and the dashboard answers.
 """
 
 import argparse
@@ -98,8 +98,7 @@ def run(api: str, key: str, dashboard: str | None = None, target: str = "http://
     status, _ = call("POST", f"{api}/target/ask", {"question": "How long does express shipping take?"})
     check(status == 200, "the demo target stays open (the scanner calls it without a key)", f"status {status}")
 
-    if read_key:  # the read-only key (used by the dashboard's demo viewer) can read and classify, and can change nothing
-        status, before = call("GET", f"{api}/scans", key=key)
+    if read_key:  # the read-only (demo) key: it can read and classify, and its only write is a scan of a built-in demo chatbot
         for path in ("/scans", "/applications", "/targets", "/classify/model"):
             status, _ = call("GET", f"{api}{path}", key=read_key)
             check(status == 200, f"the read-only key can read {path}", f"status {status}")
@@ -107,10 +106,17 @@ def run(api: str, key: str, dashboard: str | None = None, target: str = "http://
         check(status == 200, "the read-only key can classify a prompt", f"status {status}")
         status, _ = call("POST", f"{api}/applications", {"name": "from-read-key", "base_url": target}, key=read_key)
         check(status == 403, "the read-only key cannot register an application (403)", f"status {status}")
-        status, _ = call("POST", f"{api}/scans", {"application_id": created["id"]}, key=read_key)
-        check(status == 403, "the read-only key cannot run a scan (403)", f"status {status}")
+        # the same server under another allowed name is NOT a demo chatbot's address, so the demo key may not scan it
+        other_body = {"name": unique_name("docker-smoke-other"), "base_url": target.replace("127.0.0.1", "localhost")}
+        status, other = call("POST", f"{api}/applications", other_body, key=key)
+        check(status == 201, "an application that is not a demo chatbot can be registered (full key)", f"status {status}: {other}")
+        status, before = call("GET", f"{api}/scans", key=key)
+        status, _ = call("POST", f"{api}/scans", {"application_id": other["id"]}, key=read_key)
+        check(status == 403, "the read-only key cannot scan anything but a demo chatbot (403)", f"status {status}")
         status, after = call("GET", f"{api}/scans", key=key)
-        check(len(after) == len(before), "the refused writes changed nothing", f"{len(before)} scans before, {len(after)} after")
+        check(len(after) == len(before), "the refused scan changed nothing", f"{len(before)} scans before, {len(after)} after")
+        status, visitor_scan = call("POST", f"{api}/scans", {"application_id": created["id"]}, key=read_key)
+        check(status == 201 and visitor_scan.get("status") == "completed", "the read-only key can scan a demo chatbot", f"status {status}")
 
     # the two other built-in targets: a deliberately careless one and a strict, over-cautious one
     for slug, planned_fails, planned_level in (("orbit", 13, "critical"), ("lumen", 2, "low")):

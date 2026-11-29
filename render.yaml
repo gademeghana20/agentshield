@@ -31,6 +31,8 @@ services:
         generateValue: true
       - key: DEMO_TARGET_BASE_URL   # the three demo chatbots live inside the API, so a scan calls this same container
         value: http://127.0.0.1:10000
+      - key: SEED_DEMO_DATA         # an empty database gets the three demo chatbots and one scan of each at start-up
+        value: "true"
 
   - type: web
     name: agentshield-dashboard
@@ -60,5 +62,11 @@ services:
           type: web
           name: agentshield-api
           envVarKey: API_READ_KEY
-      - key: DEMO_VIEWER            # visitors can browse saved scans read-only; Google sign-in is added later
+      - key: DEMO_VIEWER            # visitors can try the demo: browse, and scan the three demo chatbots (nothing else)
         value: "true"
+      # Google sign-in. Two settings are here; the other three are typed into the dashboard's Environment page on Render, because they
+      # are secret or personal: AUTH_GOOGLE_CLIENT_ID, AUTH_GOOGLE_CLIENT_SECRET and ALLOWED_EMAILS. Until all are set, sign-in stays off.
+      - key: AUTH_COOKIE_SECRET     # signs the sign-in cookie
+        generateValue: true
+      - key: AUTH_REDIRECT_URI      # must match the "Authorized redirect URI" of the Google OAuth client exactly
+        value: https://agentshield-dashboard.onrender.com/oauth2callback

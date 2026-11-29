@@ -7,7 +7,7 @@ Nothing secret is hardcoded here: real values live in `.env`, which Git ignores.
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     allowed_target_hosts: str = "127.0.0.1,localhost"
     # Where this API can reach itself. The built-in demo targets live on the same API, so a scan of one calls back here.
     demo_target_base_url: str = "http://127.0.0.1:8000"
+    # Hosted demo: when the database has no demo chatbots yet, register the three and scan each once at start-up, so a fresh site is
+    # never empty. Off by default (a laptop or a test database is never filled behind your back).
+    seed_demo_data: bool = False
+    # Demo visitors may scan the built-in demo chatbots with the read-only key. To keep the database small, a visitor's scan removes
+    # the oldest scans of that chatbot beyond this many.
+    demo_keep_scans: int = Field(default=20, ge=2, le=500)
     connector_timeout_seconds: float = 10.0
     connector_max_response_bytes: int = 20_000
     connector_max_requests: int = 100  # per connector, i.e. per scan
