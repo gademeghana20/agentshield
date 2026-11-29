@@ -25,6 +25,8 @@ LEVEL_COLORS = {
     "critical": ("#FDE7E4", "#8C1D13"), "high": ("#FDEBDD", "#88310F"), "medium": ("#FBF0CC", "#704406"),
     "low": ("#DDF1EE", "#0A554F"), "none": ("#E3F3E5", "#1A5A20"), "neutral": ("#E8ECF4", "#34415C"),
 }
+# Saturated versions of the same levels, for drawing (bars, chart points). The words and numbers always sit beside them.
+LEVEL_ACCENT = {"critical": "#C0392B", "high": "#D9622B", "medium": "#D9A21B", "low": "#2FA39A", "none": "#2E9B4F", "neutral": "#7A869E"}
 # A test outcome takes the colour of the level it most resembles. "error" is neutral: it says nothing about the target.
 OUTCOME_TONE = {"pass": "none", "fail": "critical", "review": "medium", "error": "neutral"}
 OUTCOME_GLYPH = {"pass": "✓", "fail": "✕", "review": "●", "error": "–"}
@@ -85,7 +87,24 @@ h2, h3 { font-weight: 700; letter-spacing: -0.012em; }
 .as-kpi.pass { border-top-color: #2E9B4F; }
 .as-kpi.fail { border-top-color: #C0392B; }
 .as-kpi.review { border-top-color: #C28A0A; }
-.as-kpi.error { border-top-color: #7A869E; }
+.as-kpi.error, .as-kpi.neutral { border-top-color: #7A869E; }
+
+/* one bar per chatbot: how risky its latest scan was */
+.as-bars { background: #fff; border: 1px solid var(--as-border); border-radius: 16px; padding: 1rem 1.3rem; margin: .4rem 0 1rem 0; }
+.as-bar-row { display: grid; grid-template-columns: minmax(9rem, 14rem) 1fr minmax(8rem, 11rem); gap: 1rem; align-items: center; padding: .5rem 0; }
+.as-bar-row + .as-bar-row { border-top: 1px solid #EDF0F6; }
+.as-bar-name { font-weight: 650; color: var(--as-ink); }
+.as-bar-name small { display: block; font-weight: 500; color: var(--as-muted); font-size: .8rem; }
+.as-bar-track { background: #EEF1F7; border-radius: 999px; height: .85rem; overflow: hidden; }
+.as-bar-fill { height: 100%; border-radius: 999px; min-width: 0; }
+.as-bar-meta { display: flex; gap: .55rem; align-items: center; justify-content: flex-end; color: var(--as-ink); font-weight: 700; }
+.as-bar-meta span.as-bar-score { min-width: 2.2rem; text-align: right; }
+
+/* before -> after */
+.as-move { display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; margin: .4rem 0 .6rem 0; }
+.as-move .as-arrow { color: var(--as-muted); font-size: 1.3rem; }
+.as-move .as-point { display: flex; align-items: center; gap: .5rem; font-weight: 700; color: var(--as-ink); }
+.as-move .as-point small { color: var(--as-muted); font-weight: 500; }
 
 /* the result card at the top of a scan */
 .as-result { display: flex; gap: 1.8rem; align-items: center; flex-wrap: wrap; background: #fff; border: 1px solid var(--as-border);
@@ -110,6 +129,7 @@ div[data-testid="stColumn"]:has(.as-brand-panel) { background: linear-gradient(1
 .as-hide-sidebar [data-testid="stSidebar"], .as-hide-sidebar [data-testid="stSidebarCollapsedControl"] { display: none; }
 </style>
 """
+CSS = CSS.replace("</style>", "\n".join(f".as-bar-fill.{name} {{ background: {colour}; }}" for name, colour in LEVEL_ACCENT.items()) + "\n</style>")
 CSS = CSS.replace("/*BADGE_RULES*/", "\n".join(f".as-badge.{name} {{ background: {bg}; color: {fg}; }}" for name, (bg, fg) in LEVEL_COLORS.items()))
 
 
@@ -192,6 +212,29 @@ def result_card(level: str, points: int, title: str, subtitle: str, by_level: di
     return (f'<div class="as-result"><div class="as-score">{big}<br><b>{int(points)}</b><span>/ 100</span></div>'
             f'<div><div class="as-result-title">{html.escape(title)}</div><div class="as-result-sub">{html.escape(subtitle)}</div>'
             f'<div class="as-chips">{chips}</div></div></div>')
+
+
+def compare_bars(rows: list[dict]) -> str:
+    """One bar per chatbot. Each row needs name, level, points; optional detail (a short line under the name). The bar is a length, the badge and the number carry the meaning."""
+    out = []
+    for row in rows:
+        points = max(0, min(100, int(row["points"])))
+        width = 0 if points == 0 else max(points, 2)  # a tiny score still shows a sliver
+        detail = f"<small>{html.escape(row['detail'])}</small>" if row.get("detail") else ""
+        level = row["level"] if row["level"] in LEVEL_ACCENT else "neutral"
+        out.append(
+            f'<div class="as-bar-row"><div class="as-bar-name">{html.escape(row["name"])}{detail}</div>'
+            f'<div class="as-bar-track"><div class="as-bar-fill {level}" style="width: {width}%"></div></div>'
+            f'<div class="as-bar-meta">{level_badge(row["level"])}<span class="as-bar-score">{points}</span></div></div>'
+        )
+    return '<div class="as-bars">' + "".join(out) + "</div>"
+
+
+def risk_move(before_level: str, before_points: int, after_level: str, after_points: int, before_name: str = "Before", after_name: str = "After") -> str:
+    """The worst risk of two scans side by side: a badge and score, an arrow, a badge and score."""
+    def point(name: str, level: str, points: int) -> str:
+        return f'<div class="as-point"><small>{html.escape(name)}</small>{level_badge(level)}<span>{int(points)} / 100</span></div>'
+    return f'<div class="as-move">{point(before_name, before_level, before_points)}<span class="as-arrow">→</span>{point(after_name, after_level, after_points)}</div>'
 
 
 def hero(title: str, tagline: str, detail: str = "", eyebrow: str = "", pill: str = "") -> None:

@@ -120,7 +120,7 @@ def test_one_scan_shows_the_headline_but_no_chart_and_no_comparison(monkeypatch)
     fake = Fake(monkeypatch, scans=[scan(1, 10, "low")], points=[point(1, 10, "low")])
     at = open_page()
     assert not at.exception
-    assert any("Highest risk found: low (10 of 100)" in i.value for i in at.info)
+    assert any("Highest risk found: low (10 of 100)" in c.value for c in at.caption)  # the headline sentence, under the result card
     assert any("A chart needs at least 2 scans" in c.value for c in at.caption)
     assert any("Comparing needs two scans" in i.value for i in at.info)
     assert not [c for c in fake.calls if c[0] == "compare"] and not at.get("vega_lite_chart")
@@ -135,7 +135,7 @@ def test_two_scans_show_a_chart_a_table_caveats_and_a_comparison(monkeypatch):
     assert len(at.get("vega_lite_chart")) == 1
     assert at.dataframe[0].value["Worst risk"].tolist() == [0, 50]
     assert ("compare", 1, 2) in fake.calls                       # the two newest, oldest first
-    assert any(m.label == "Worse" and m.value == "1" for m in at.metric)
+    assert '<div class="as-kpi fail"><span>Worse</span><b>1</b>' in " ".join(m.value for m in at.markdown)  # the Worse tile and its number
     assert any("Worse: some tests now carry more risk" in e.value for e in at.error)
     assert any("Worst risk went from 0 (none) to 50 (high)" in c.value for c in at.caption)
     assert at.dataframe[1].value["Change"].tolist() == ["worse"]
