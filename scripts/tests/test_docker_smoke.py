@@ -120,3 +120,10 @@ def test_a_wrong_read_key_fails_the_smoke_test(server, capsys):
     code = docker_smoke.main(["--api", server, "--target", server, "--key", KEY, "--read-key", "not-the-read-key"])
     assert code == 1
     assert "FAIL  the read-only key can read /scans" in capsys.readouterr().out
+
+
+def test_application_names_never_clash_even_within_one_second():
+    """CI on Linux ran two smoke runs in the same second and the second one hit 'already exists'."""
+    names = {docker_smoke.unique_name("docker-smoke") for _ in range(2000)}
+    assert len(names) == 2000
+    assert all(name.startswith("docker-smoke-") for name in names)

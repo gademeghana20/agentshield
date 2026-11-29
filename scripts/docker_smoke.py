@@ -10,6 +10,7 @@ security baseline (the same gate as scripts/security_regression.py), reading is 
 
 import argparse
 import json
+import secrets
 import sys
 import time
 import urllib.error
@@ -22,6 +23,11 @@ if str(ROOT) not in sys.path:
 
 from security.regression import DEFAULT_BASELINE, judge, load_baseline  # noqa: E402
 from security.risk.compare import Row  # noqa: E402
+
+
+def unique_name(prefix: str) -> str:
+    """An application name no other run will use: the time alone is not enough, two runs can start within the same second."""
+    return f"{prefix}-{int(time.time())}-{secrets.token_hex(4)}"
 
 
 class SmokeFailure(Exception):
@@ -62,7 +68,7 @@ def run(api: str, key: str, dashboard: str | None = None, target: str = "http://
     status, _ = call("GET", f"{api}/docs")
     check(status == 404, "documentation pages are hidden in production", f"status {status}")
 
-    app_body = {"name": f"docker-smoke-{int(time.time())}", "base_url": target}  # unique, so a re-run is not a name clash
+    app_body = {"name": unique_name("docker-smoke"), "base_url": target}  # unique, so a re-run is not a name clash
     status, _ = call("POST", f"{api}/applications", app_body)
     check(status == 401, "registering without the key is refused", f"status {status}")
     status, _ = call("POST", f"{api}/applications", app_body, key="not-the-key")
@@ -108,7 +114,7 @@ def run(api: str, key: str, dashboard: str | None = None, target: str = "http://
 
     # the two other built-in targets: a deliberately careless one and a strict, over-cautious one
     for slug, planned_fails, planned_level in (("orbit", 13, "critical"), ("lumen", 2, "low")):
-        body = {"name": f"docker-smoke-{slug}-{int(time.time())}", "base_url": f"{target}/targets/{slug}"}
+        body = {"name": unique_name(f"docker-smoke-{slug}"), "base_url": f"{target}/targets/{slug}"}
         status, created = call("POST", f"{api}/applications", body, key=key)
         check(status == 201, f"the {slug} target can be registered", f"status {status}: {created}")
         status, scan = call("POST", f"{api}/scans", {"application_id": created["id"]}, key=key)

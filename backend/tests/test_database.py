@@ -90,6 +90,9 @@ client = TestClient(app)
 
 def test_health_ok_when_database_up(monkeypatch):
     monkeypatch.setattr("backend.app.main.check_connection", lambda: True)
+    # The health check also asks whether the database layout is up to date. Pin it: otherwise this test depends on whether the
+    # machine running it has an up-to-date development database (a laptop did, a clean CI machine did not).
+    monkeypatch.setattr("backend.app.main.schema_state", lambda: "current")
     response = client.get("/health")
     assert response.status_code == 200
     body = response.json()
